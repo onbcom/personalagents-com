@@ -1,0 +1,115 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import { getCollection } from 'astro:content';
+
+const articles = (await getCollection('articles')).sort(
+  (a, b) => new Date(b.data.pubDate).valueOf() - new Date(a.data.pubDate).valueOf()
+);
+
+const featured = articles.filter(a => a.data.featured);
+const rest = articles.filter(a => !a.data.featured);
+
+function formatDate(date: Date) {
+  return new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(date));
+}
+---
+
+<BaseLayout
+  title="Articles & Guides — Personal AI Agents in 2026"
+  description="In-depth guides, reviews, and analysis on personal AI agents. Expert coverage of tools, platforms, privacy, and real-world deployment."
+>
+  <Header />
+
+  <main class="pt-16">
+    <!-- Hero -->
+    <section class="py-20 bg-hero-gradient relative overflow-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2DD4BF]/10 border border-[#2DD4BF]/20 text-[#2DD4BF] text-sm font-medium mb-6">
+          {articles.length} Pillar Articles
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-black text-white mb-6">Articles & Guides</h1>
+        <p class="text-xl text-slate-300 max-w-2xl mx-auto">
+          Deep-dive coverage of personal AI agents — from fundamentals to advanced deployment, privacy architecture, and real-world case studies.
+        </p>
+      </div>
+    </section>
+
+    <!-- Featured Articles -->
+    {featured.length > 0 && (
+      <section class="py-20 bg-[#F8FAFC]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 class="text-2xl font-bold text-[#0F172A] mb-8">Featured Articles</h2>
+          <div class="grid md:grid-cols-2 gap-6">
+            {featured.map(article => (
+              <a
+                href={`/articles/${article.slug}`}
+                class="group bg-gradient-to-br from-[#0F172A] to-[#1E293B] rounded-3xl p-8 border border-[#2DD4BF]/20 hover:border-[#2DD4BF]/50 transition-all hover:-translate-y-1"
+              >
+                <div class="flex items-center gap-2 mb-4">
+                  <span class="text-xs px-2 py-1 rounded-lg bg-[#2DD4BF]/15 text-[#2DD4BF] font-semibold">{article.data.category}</span>
+                  <span class="text-slate-500 text-xs">Featured</span>
+                </div>
+                <h3 class="text-white text-xl font-bold mb-3 group-hover:text-[#2DD4BF] transition-colors leading-snug">
+                  {article.data.title}
+                </h3>
+                <p class="text-slate-400 text-sm leading-relaxed mb-4 line-clamp-2">
+                  {article.data.description}
+                </p>
+                <div class="flex items-center justify-between">
+                  <span class="text-slate-500 text-xs">{formatDate(article.data.pubDate)}</span>
+                  <span class="text-[#2DD4BF] text-sm font-medium group-hover:translate-x-1 transition-transform inline-block">
+                    Read article →
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
+
+    <!-- All Articles -->
+    <section class={`py-20 ${featured.length > 0 ? 'bg-white' : 'bg-[#F8FAFC]'}`}>
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <h2 class="text-2xl font-bold text-[#0F172A] mb-8">{rest.length > 0 ? 'More Articles' : 'All Articles'}</h2>
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {(rest.length > 0 ? rest : articles).map(article => (
+            <a
+              href={`/articles/${article.slug}`}
+              class="group bg-white rounded-3xl p-6 border border-slate-200 shadow-sm hover:border-[#2DD4BF]/40 hover:shadow-md transition-all hover:-translate-y-1"
+            >
+              <div class="mb-3">
+                <span class="text-xs px-2 py-1 rounded-lg bg-[#8B5CF6]/10 text-[#8B5CF6] font-semibold">{article.data.category}</span>
+              </div>
+              <h3 class="text-[#0F172A] font-bold text-lg mb-2 group-hover:text-[#2DD4BF] transition-colors leading-snug">
+                {article.data.title}
+              </h3>
+              <p class="text-slate-600 text-sm leading-relaxed mb-4 line-clamp-3">
+                {article.data.description}
+              </p>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400 text-xs">{formatDate(article.data.pubDate)}</span>
+                <span class="text-[#2DD4BF] text-sm font-medium group-hover:translate-x-1 transition-transform inline-block">Read →</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Newsletter CTA -->
+    <section class="py-20 bg-[#0F172A]">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <h2 class="text-3xl font-bold text-white mb-4">Get New Articles in Your Inbox</h2>
+        <p class="text-slate-400 text-lg mb-8">Join 50,000+ readers who get our weekly agent intelligence briefing.</p>
+        <a href="/newsletter" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all">
+          Subscribe Free
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</BaseLayout>

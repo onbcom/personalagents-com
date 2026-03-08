@@ -1,0 +1,254 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+
+const agents = [
+  {
+    name: 'Claude for Individuals',
+    maker: 'Anthropic',
+    category: 'General Purpose',
+    description: 'Best-in-class reasoning and planning for complex multi-step autonomous tasks. The gold standard for personal agent deployments.',
+    score: 9.4,
+    tags: ['All-Purpose', 'Professional', 'Privacy'],
+    highlight: true,
+    badge: 'Editor\'s Pick',
+  },
+  {
+    name: 'Gemini Ultra Agent',
+    maker: 'Google',
+    category: 'Productivity',
+    description: 'Unmatched Google Workspace integration. The best choice if your workflow runs on Gmail, Calendar, and Drive.',
+    score: 9.1,
+    tags: ['Google Workspace', 'Productivity', 'Email'],
+    highlight: false,
+    badge: 'Best for Google',
+  },
+  {
+    name: 'Apple Intelligence Max',
+    maker: 'Apple',
+    category: 'Privacy-First',
+    description: 'On-device processing with Private Cloud Compute. The most privacy-preserving personal agent available in 2026.',
+    score: 8.9,
+    tags: ['Privacy', 'Apple Ecosystem', 'On-Device'],
+    highlight: false,
+    badge: 'Most Private',
+  },
+  {
+    name: 'Microsoft Copilot Pro',
+    maker: 'Microsoft',
+    category: 'Enterprise',
+    description: 'Native Microsoft 365 integration for office-heavy workflows. Excellent for document creation, email, and Teams.',
+    score: 8.7,
+    tags: ['Microsoft 365', 'Enterprise', 'Documents'],
+    highlight: false,
+    badge: 'Best for Office',
+  },
+  {
+    name: 'Perplexity Pro Agent',
+    maker: 'Perplexity AI',
+    category: 'Research',
+    description: 'The leading AI research assistant. Synthesizes real-time web sources with citation tracking and deep-search modes.',
+    score: 8.5,
+    tags: ['Research', 'Citations', 'Web Search'],
+    highlight: false,
+    badge: 'Best Research',
+  },
+  {
+    name: 'Rabbit OS 3.0',
+    maker: 'Rabbit Inc.',
+    category: 'Hardware Agent',
+    description: 'Large Action Model that operates apps directly, without requiring API access. Works with any app like a human would.',
+    score: 8.3,
+    tags: ['Hardware', 'App Control', 'Innovation'],
+    highlight: false,
+    badge: '',
+  },
+  {
+    name: 'Devin 2.0',
+    maker: 'Cognition AI',
+    category: 'Software Engineering',
+    description: 'Autonomous software engineering agent capable of handling entire coding tasks from spec to deployment.',
+    score: 9.0,
+    tags: ['Coding', 'Engineering', 'Autonomous'],
+    highlight: false,
+    badge: 'Best for Devs',
+  },
+  {
+    name: 'Notion AI Agent',
+    maker: 'Notion',
+    category: 'Knowledge Management',
+    description: 'AI-powered knowledge base that can organize, summarize, and act on your notes, projects, and documents.',
+    score: 8.1,
+    tags: ['Knowledge Base', 'Notes', 'Projects'],
+    highlight: false,
+    badge: '',
+  },
+  {
+    name: 'Auto-GPT Next',
+    maker: 'Community / Open Source',
+    category: 'Open Source',
+    description: 'Self-hosted, fully customizable agent framework. Maximum control and privacy for technically capable users.',
+    score: 7.9,
+    tags: ['Open Source', 'Self-Hosted', 'Technical'],
+    highlight: false,
+    badge: 'Open Source Pick',
+  },
+  {
+    name: 'Harvey AI',
+    maker: 'Harvey',
+    category: 'Legal & Professional',
+    description: 'Specialized legal agent for contract review, research, and document drafting. Trusted by top law firms.',
+    score: 8.8,
+    tags: ['Legal', 'Professional', 'Documents'],
+    highlight: false,
+    badge: 'Best for Legal',
+  },
+  {
+    name: 'Elicit',
+    maker: 'Ought',
+    category: 'Research & Science',
+    description: 'AI research assistant specialized in systematic literature review and evidence synthesis for academics.',
+    score: 8.6,
+    tags: ['Academic', 'Research', 'Science'],
+    highlight: false,
+    badge: 'Best for Research',
+  },
+  {
+    name: 'Gorgias AI Agent',
+    maker: 'Gorgias',
+    category: 'E-commerce',
+    description: 'Autonomous customer service agent for online stores. Resolves 80%+ of support tickets without human intervention.',
+    score: 8.2,
+    tags: ['E-commerce', 'Customer Service', 'Shopify'],
+    highlight: false,
+    badge: '',
+  },
+];
+
+const categories = ['All', 'General Purpose', 'Productivity', 'Research', 'Enterprise', 'Open Source', 'Privacy-First', 'Software Engineering'];
+---
+
+<BaseLayout
+  title="2026 AI Agent Directory — Curated Tools Ranked & Reviewed"
+  description="Browse the most comprehensive directory of personal AI agents for 2026. Ranked by capability, privacy, and ease of use."
+>
+  <Header />
+
+  <main class="pt-16">
+    <!-- Hero -->
+    <section class="py-20 bg-hero-gradient relative overflow-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2DD4BF]/10 border border-[#2DD4BF]/20 text-[#2DD4BF] text-sm font-medium mb-6">
+          Updated March 2026 — {agents.length} Agents Listed
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-black text-white mb-6">
+          The 2026 AI Agent Directory
+        </h1>
+        <p class="text-xl text-slate-300 max-w-2xl mx-auto">
+          Every major personal AI agent platform, ranked and reviewed. Find the right tools for your workflow, privacy needs, and budget.
+        </p>
+      </div>
+    </section>
+
+    <!-- Filter + Grid -->
+    <section class="py-16 bg-[#F8FAFC]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <!-- Category filters -->
+        <div class="flex flex-wrap gap-3 mb-10" id="filter-bar">
+          {categories.map((cat, i) => (
+            <button
+              class={`category-btn px-4 py-2 rounded-xl text-sm font-medium transition-all ${i === 0 ? 'bg-[#0F172A] text-white' : 'bg-white text-[#1E293B] border border-slate-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF]'}`}
+              data-category={cat}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <!-- Agent Grid -->
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6" id="agent-grid">
+          {agents.map(agent => (
+            <div
+              class={`agent-card bg-white rounded-3xl p-6 border shadow-sm transition-all duration-200 hover:shadow-md hover:-translate-y-1 ${agent.highlight ? 'border-[#2DD4BF]/40 shadow-[#2DD4BF]/10' : 'border-slate-200'}`}
+              data-category={agent.category}
+            >
+              <div class="flex items-start justify-between mb-4">
+                <div>
+                  <h3 class="font-bold text-[#0F172A] text-lg">{agent.name}</h3>
+                  <div class="text-slate-500 text-sm">{agent.maker}</div>
+                </div>
+                <div class="flex flex-col items-end gap-2">
+                  <div class="flex items-center gap-1">
+                    <span class="text-2xl font-black text-[#0F172A]">{agent.score}</span>
+                    <span class="text-slate-400 text-sm">/10</span>
+                  </div>
+                  {agent.badge && (
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#2DD4BF]/10 text-[#2DD4BF]">{agent.badge}</span>
+                  )}
+                </div>
+              </div>
+
+              <p class="text-slate-600 text-sm leading-relaxed mb-4">{agent.description}</p>
+
+              <div class="flex flex-wrap gap-2 mb-4">
+                <span class="text-xs px-2 py-1 rounded-lg bg-[#8B5CF6]/10 text-[#8B5CF6] font-medium">{agent.category}</span>
+                {agent.tags.map(tag => (
+                  <span class="text-xs px-2 py-1 rounded-lg bg-slate-100 text-slate-600">{tag}</span>
+                ))}
+              </div>
+
+              <!-- Score bar -->
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  class="h-full rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#8B5CF6]"
+                  style={`width: ${(agent.score / 10) * 100}%`}
+                ></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="py-20 bg-[#0F172A]">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <h2 class="text-3xl font-bold text-white mb-4">Not Sure Which Agent to Start With?</h2>
+        <p class="text-slate-400 text-lg mb-8">Take our 4-question quiz and get a personalized recommendation in under 2 minutes.</p>
+        <a href="/quiz" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all">
+          Take the Agent Readiness Quiz
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</BaseLayout>
+
+<script>
+  const filterBtns = document.querySelectorAll<HTMLButtonElement>('.category-btn');
+  const cards = document.querySelectorAll<HTMLElement>('.agent-card');
+
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const category = btn.dataset.category;
+
+      filterBtns.forEach(b => {
+        b.classList.remove('bg-[#0F172A]', 'text-white');
+        b.classList.add('bg-white', 'text-[#1E293B]', 'border', 'border-slate-200');
+      });
+      btn.classList.add('bg-[#0F172A]', 'text-white');
+      btn.classList.remove('bg-white', 'text-[#1E293B]', 'border', 'border-slate-200');
+
+      cards.forEach(card => {
+        if (category === 'All' || card.dataset.category === category) {
+          card.style.display = '';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    });
+  });
+</script>

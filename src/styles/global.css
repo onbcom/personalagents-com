@@ -1,1 +1,58 @@
 @import "tailwindcss";
+
+@theme {
+  --color-brand-dark: #0F172A;
+  --color-brand-teal: #2DD4BF;
+  --color-brand-violet: #8B5CF6;
+  --color-brand-light: #F8FAFC;
+  --color-brand-slate: #1E293B;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-brand-light);
+    color: var(--color-brand-slate);
+  }
+}
+
+@layer utilities {
+  .glass {
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .glass-dark {
+    background: rgba(15, 23, 42, 0.7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .text-gradient {
+    background: linear-gradient(135deg, #2DD4BF 0%, #8B5CF6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .bg-hero-gradient {
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #0F172A 100%);
+  }
+  .card-glass {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(45, 212, 191, 0.15);
+    border-radius: 1.5rem;
+    transition: all 0.3s ease;
+  }
+  .card-glass:hover {
+    border-color: rgba(45, 212, 191, 0.4);
+    background: rgba(255, 255, 255, 0.08);
+    transform: translateY(-2px);
+  }
+}

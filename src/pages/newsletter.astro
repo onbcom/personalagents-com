@@ -1,0 +1,244 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+---
+
+<BaseLayout
+  title="Join the Agent Insight Newsletter — Weekly AI Agent Updates"
+  description="Get our weekly teardown of the latest agentic frameworks, tools, and tutorials. Join 50,000+ early adopters."
+>
+  <Header />
+
+  <main class="pt-16">
+    <!-- Hero -->
+    <section class="py-20 bg-hero-gradient relative overflow-hidden">
+      <div class="absolute inset-0 pointer-events-none">
+        <div class="absolute top-1/3 right-1/4 w-80 h-80 bg-[#2DD4BF] rounded-full blur-3xl" style="opacity:0.06;"></div>
+        <div class="absolute bottom-1/4 left-1/3 w-72 h-72 bg-[#8B5CF6] rounded-full blur-3xl" style="opacity:0.07;"></div>
+      </div>
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div class="grid lg:grid-cols-2 gap-16 items-center">
+          <!-- Left: Copy -->
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2DD4BF]/10 border border-[#2DD4BF]/20 text-[#2DD4BF] text-sm font-medium mb-6">
+              <span class="w-2 h-2 rounded-full bg-[#2DD4BF] animate-pulse"></span>
+              50,000+ Subscribers
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-black text-white leading-tight mb-6">
+              The Future is Autonomous.<br />
+              <span class="text-gradient">Are You Ready?</span>
+            </h1>
+            <p class="text-xl text-slate-300 leading-relaxed mb-8">
+              Every week, we break down the latest agentic AI frameworks, tools, and real-world deployments. Stay ahead of the autonomy curve.
+            </p>
+
+            <div class="space-y-4">
+              <div class="flex items-start gap-3">
+                <div class="w-6 h-6 rounded-full bg-[#2DD4BF]/20 flex items-center justify-center shrink-0 mt-0.5">
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#2DD4BF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+                <div class="text-slate-300"><strong class="text-white">Weekly Agent Teardowns</strong> — Deep analysis of new tools and frameworks as they launch</div>
+              </div>
+              <div class="flex items-start gap-3">
+                <div class="w-6 h-6 rounded-full bg-[#2DD4BF]/20 flex items-center justify-center shrink-0 mt-0.5">
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#2DD4BF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+                <div class="text-slate-300"><strong class="text-white">Setup Guides</strong> — Step-by-step walkthroughs for deploying agents in your workflow</div>
+              </div>
+              <div class="flex items-start gap-3">
+                <div class="w-6 h-6 rounded-full bg-[#2DD4BF]/20 flex items-center justify-center shrink-0 mt-0.5">
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#2DD4BF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+                <div class="text-slate-300"><strong class="text-white">Early Access</strong> — First access to our reports, directory updates, and exclusive interviews</div>
+              </div>
+              <div class="flex items-start gap-3">
+                <div class="w-6 h-6 rounded-full bg-[#2DD4BF]/20 flex items-center justify-center shrink-0 mt-0.5">
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#2DD4BF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+                <div class="text-slate-300"><strong class="text-white">Zero Hype</strong> — Honest takes on what works, what doesn't, and what's overpromised</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Form -->
+          <div class="card-glass rounded-3xl p-8">
+            <h2 class="text-white text-2xl font-bold mb-2">Join the Agent Insight Newsletter</h2>
+            <p class="text-slate-400 mb-6">Get the weekly briefing trusted by 50,000+ professionals navigating the AI agent revolution.</p>
+
+            <!-- Netlify Form -->
+            <form
+              name="newsletter"
+              method="POST"
+              data-netlify="true"
+              netlify-honeypot="bot-field"
+              id="newsletter-form"
+              class="space-y-4"
+            >
+              <input type="hidden" name="form-name" value="newsletter" />
+              <p class="hidden">
+                <label>Don't fill this out: <input name="bot-field" /></label>
+              </p>
+
+              <div>
+                <label for="name" class="block text-sm font-medium text-slate-300 mb-2">Your Name</label>
+                <input
+                  type="text"
+                  id="name"
+                  name="name"
+                  placeholder="Alex Chen"
+                  required
+                  class="w-full px-4 py-3 rounded-xl bg-white/8 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-[#2DD4BF]/50 transition-colors"
+                />
+              </div>
+
+              <div>
+                <label for="email" class="block text-sm font-medium text-slate-300 mb-2">Email Address</label>
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  placeholder="alex@company.com"
+                  required
+                  class="w-full px-4 py-3 rounded-xl bg-white/8 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-[#2DD4BF]/50 transition-colors"
+                />
+              </div>
+
+              <div>
+                <label for="role" class="block text-sm font-medium text-slate-300 mb-2">Your Role (Optional)</label>
+                <select
+                  id="role"
+                  name="role"
+                  class="w-full px-4 py-3 rounded-xl bg-white/8 border border-white/15 text-slate-300 focus:outline-none focus:border-[#2DD4BF]/50 transition-colors appearance-none"
+                  style="background-color: rgba(255,255,255,0.05);"
+                >
+                  <option value="" class="bg-[#0F172A]">Select your role...</option>
+                  <option value="executive" class="bg-[#0F172A]">Executive / Leadership</option>
+                  <option value="engineer" class="bg-[#0F172A]">Software Engineer / Developer</option>
+                  <option value="creator" class="bg-[#0F172A]">Content Creator / Marketer</option>
+                  <option value="researcher" class="bg-[#0F172A]">Researcher / Academic</option>
+                  <option value="finance" class="bg-[#0F172A]">Finance / Legal</option>
+                  <option value="entrepreneur" class="bg-[#0F172A]">Entrepreneur / Founder</option>
+                  <option value="other" class="bg-[#0F172A]">Other Professional</option>
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                class="w-full py-4 rounded-xl font-bold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all text-base"
+                style="box-shadow: 0 8px 25px rgba(45,212,191,0.3);"
+              >
+                Get Instant Access →
+              </button>
+
+              <p class="text-slate-500 text-xs text-center">
+                No spam, ever. Unsubscribe in one click. Read our <a href="#" class="text-slate-400 hover:text-[#2DD4BF] transition-colors">Privacy Policy</a>.
+              </p>
+            </form>
+
+            <!-- Success message (hidden) -->
+            <div id="success-message" class="hidden text-center py-6">
+              <div class="w-16 h-16 rounded-2xl bg-[#2DD4BF]/15 flex items-center justify-center mx-auto mb-4">
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><path d="M6 16l8 8 12-12" stroke="#2DD4BF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <h3 class="text-white text-xl font-bold mb-2">You're in!</h3>
+              <p class="text-slate-400">Check your inbox for a welcome message. First issue lands next week.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Social Proof -->
+    <section class="py-20 bg-[#F8FAFC]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-12">
+          <h2 class="text-3xl font-bold text-[#0F172A] mb-3">Trusted by Professionals Across Industries</h2>
+        </div>
+        <div class="grid md:grid-cols-3 gap-6">
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+            <div class="flex gap-1 mb-4">
+              {Array(5).fill(null).map(() => <svg width="16" height="16" viewBox="0 0 16 16" fill="#2DD4BF"><path d="M8 1l1.8 3.6L14 5.4l-3 2.9.7 4.1L8 10.4l-3.7 2 .7-4.1-3-2.9 4.2-.8z"/></svg>)}
+            </div>
+            <p class="text-[#1E293B] text-sm leading-relaxed mb-4">"PersonalAgents.com is the only AI newsletter I actually read every week. They cut through the hype and tell you what's actually useful right now."</p>
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#2DD4BF] to-[#8B5CF6]"></div>
+              <div><div class="font-semibold text-[#0F172A] text-sm">Sarah K.</div><div class="text-slate-500 text-xs">Product Manager, SaaS startup</div></div>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+            <div class="flex gap-1 mb-4">
+              {Array(5).fill(null).map(() => <svg width="16" height="16" viewBox="0 0 16 16" fill="#2DD4BF"><path d="M8 1l1.8 3.6L14 5.4l-3 2.9.7 4.1L8 10.4l-3.7 2 .7-4.1-3-2.9 4.2-.8z"/></svg>)}
+            </div>
+            <p class="text-[#1E293B] text-sm leading-relaxed mb-4">"I deployed my first agent stack following one of their guides. Saved 15 hours in the first week. The ROI is hard to overstate."</p>
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#8B5CF6] to-[#2DD4BF]"></div>
+              <div><div class="font-semibold text-[#0F172A] text-sm">Marcus T.</div><div class="text-slate-500 text-xs">Senior Engineer, FinTech</div></div>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+            <div class="flex gap-1 mb-4">
+              {Array(5).fill(null).map(() => <svg width="16" height="16" viewBox="0 0 16 16" fill="#2DD4BF"><path d="M8 1l1.8 3.6L14 5.4l-3 2.9.7 4.1L8 10.4l-3.7 2 .7-4.1-3-2.9 4.2-.8z"/></svg>)}
+            </div>
+            <p class="text-[#1E293B] text-sm leading-relaxed mb-4">"As a researcher, the weekly synthesis of new agent frameworks saves me hours of staying current. It's become essential reading."</p>
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#2DD4BF] to-[#0F172A]"></div>
+              <div><div class="font-semibold text-[#0F172A] text-sm">Dr. Priya M.</div><div class="text-slate-500 text-xs">Research Scientist, AI Lab</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Previous Issues Preview -->
+    <section class="py-20 bg-[#0F172A]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-12">
+          <h2 class="text-3xl font-bold text-white mb-3">Recent Editions</h2>
+          <p class="text-slate-400">See what you've been missing</p>
+        </div>
+        <div class="grid md:grid-cols-3 gap-6">
+          {[
+            { issue: '#47', date: 'March 1, 2026', title: 'The MCP Protocol Explained: Why Every Agent Will Use It by Q3', reads: '12.4K' },
+            { issue: '#46', date: 'Feb 22, 2026', title: 'Apple Intelligence Max vs Claude: Head-to-Head Agent Benchmark', reads: '18.2K' },
+            { issue: '#45', date: 'Feb 15, 2026', title: 'The Local-First Agent Stack: Full Privacy Without Sacrificing Capability', reads: '9.8K' },
+          ].map(issue => (
+            <div class="card-glass rounded-2xl p-6">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-[#2DD4BF] text-xs font-mono font-semibold">{issue.issue}</span>
+                <span class="text-slate-500 text-xs">{issue.date}</span>
+              </div>
+              <h3 class="text-white font-semibold text-sm leading-snug mb-3">{issue.title}</h3>
+              <div class="text-slate-500 text-xs">{issue.reads} reads</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</BaseLayout>
+
+<script>
+  // Client-side form feedback (Netlify handles actual submission)
+  const form = document.getElementById('newsletter-form') as HTMLFormElement | null;
+  const successMsg = document.getElementById('success-message');
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = new FormData(form);
+
+    try {
+      await fetch('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(data as unknown as Record<string, string>).toString(),
+      });
+      form.style.display = 'none';
+      successMsg?.classList.remove('hidden');
+    } catch {
+      form.submit();
+    }
+  });
+</script>

@@ -9,17 +9,8 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/markdoc": "^0.15.10",
-    "@astrojs/react": "^4.4.2",
-    "@keystatic/astro": "^5.0.6",
-    "@keystatic/core": "^0.5.48",
     "@tailwindcss/vite": "^4.2.1",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
-    "astro": "^5.17.1",
-    "keystatic": "^0.0.36",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "astro": "^5.17.1"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.2.1",

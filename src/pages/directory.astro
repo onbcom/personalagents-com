@@ -5,206 +5,142 @@ import Footer from '../components/Footer.astro';
 
 const agents = [
   {
-    name: 'Claude for Individuals',
-    maker: 'Anthropic',
-    category: 'General Purpose',
-    description: 'Best-in-class reasoning and planning for complex multi-step autonomous tasks. The gold standard for personal agent deployments.',
-    score: 9.4,
-    tags: ['All-Purpose', 'Professional', 'Privacy'],
-    highlight: true,
-    badge: 'Editor\'s Pick',
+    name: "Claude (Anthropic)",
+    category: "General Purpose",
+    description: "The most capable general-purpose personal agent in 2026. Excels at complex reasoning, coding, writing, and multi-step task orchestration with best-in-class safety.",
+    tags: ["API", "Agentic", "Privacy-First"],
+    icon: "solar:cpu-linear",
+    color: "teal",
+    featured: true,
   },
   {
-    name: 'Gemini Ultra Agent',
-    maker: 'Google',
-    category: 'Productivity',
-    description: 'Unmatched Google Workspace integration. The best choice if your workflow runs on Gmail, Calendar, and Drive.',
-    score: 9.1,
-    tags: ['Google Workspace', 'Productivity', 'Email'],
-    highlight: false,
-    badge: 'Best for Google',
+    name: "Gemini Ultra",
+    category: "Multimodal Agent",
+    description: "Google's flagship agent with deep integration into Google Workspace. Exceptional at handling video, audio, and document analysis alongside task execution.",
+    tags: ["Multimodal", "Google Suite", "Enterprise"],
+    icon: "solar:star-linear",
+    color: "blue",
+    featured: true,
   },
   {
-    name: 'Apple Intelligence Max',
-    maker: 'Apple',
-    category: 'Privacy-First',
-    description: 'On-device processing with Private Cloud Compute. The most privacy-preserving personal agent available in 2026.',
-    score: 8.9,
-    tags: ['Privacy', 'Apple Ecosystem', 'On-Device'],
-    highlight: false,
-    badge: 'Most Private',
+    name: "GPT-5 Operator",
+    category: "General Purpose",
+    description: "OpenAI's computer-use enabled agent. Operates directly within browser and desktop environments to complete tasks with a high degree of autonomy.",
+    tags: ["Computer Use", "Browser", "Automation"],
+    icon: "solar:robot-linear",
+    color: "indigo",
+    featured: false,
   },
   {
-    name: 'Microsoft Copilot Pro',
-    maker: 'Microsoft',
-    category: 'Enterprise',
-    description: 'Native Microsoft 365 integration for office-heavy workflows. Excellent for document creation, email, and Teams.',
-    score: 8.7,
-    tags: ['Microsoft 365', 'Enterprise', 'Documents'],
-    highlight: false,
-    badge: 'Best for Office',
+    name: "Devin 2.0",
+    category: "Software Engineering",
+    description: "The definitive coding agent. Handles full software development cycles — from requirements to deployment — with minimal human oversight.",
+    tags: ["Coding", "DevOps", "GitHub"],
+    icon: "solar:code-linear",
+    color: "violet",
+    featured: false,
   },
   {
-    name: 'Perplexity Pro Agent',
-    maker: 'Perplexity AI',
-    category: 'Research',
-    description: 'The leading AI research assistant. Synthesizes real-time web sources with citation tracking and deep-search modes.',
-    score: 8.5,
-    tags: ['Research', 'Citations', 'Web Search'],
-    highlight: false,
-    badge: 'Best Research',
+    name: "Lindy",
+    category: "Workflow Automation",
+    description: "A no-code agent builder that lets non-technical users create sophisticated automation workflows across hundreds of app integrations.",
+    tags: ["No-Code", "Automation", "Integrations"],
+    icon: "solar:settings-linear",
+    color: "sky",
+    featured: false,
   },
   {
-    name: 'Rabbit OS 3.0',
-    maker: 'Rabbit Inc.',
-    category: 'Hardware Agent',
-    description: 'Large Action Model that operates apps directly, without requiring API access. Works with any app like a human would.',
-    score: 8.3,
-    tags: ['Hardware', 'App Control', 'Innovation'],
-    highlight: false,
-    badge: '',
+    name: "Rabbit R2 OS",
+    category: "Hardware + Agent",
+    description: "Second-generation natural language action model. Controls any app via LAM (Large Action Model) trained on human-computer interaction patterns.",
+    tags: ["Hardware", "LAM", "Mobile"],
+    icon: "solar:smartphone-linear",
+    color: "orange",
+    featured: false,
   },
   {
-    name: 'Devin 2.0',
-    maker: 'Cognition AI',
-    category: 'Software Engineering',
-    description: 'Autonomous software engineering agent capable of handling entire coding tasks from spec to deployment.',
-    score: 9.0,
-    tags: ['Coding', 'Engineering', 'Autonomous'],
-    highlight: false,
-    badge: 'Best for Devs',
+    name: "Notion AI Agent",
+    category: "Knowledge Worker",
+    description: "Deep integration with your second brain. Proactively organizes, summarizes, and executes tasks across your entire Notion workspace and connected apps.",
+    tags: ["Knowledge", "Notion", "Productivity"],
+    icon: "solar:document-linear",
+    color: "slate",
+    featured: false,
   },
   {
-    name: 'Notion AI Agent',
-    maker: 'Notion',
-    category: 'Knowledge Management',
-    description: 'AI-powered knowledge base that can organize, summarize, and act on your notes, projects, and documents.',
-    score: 8.1,
-    tags: ['Knowledge Base', 'Notes', 'Projects'],
-    highlight: false,
-    badge: '',
+    name: "Perplexity Assistant",
+    category: "Research Agent",
+    description: "The research specialist. Conducts deep web research, synthesizes findings from primary sources, and delivers cited, accurate intelligence reports.",
+    tags: ["Research", "Web", "Citations"],
+    icon: "solar:search-linear",
+    color: "cyan",
+    featured: false,
   },
   {
-    name: 'Auto-GPT Next',
-    maker: 'Community / Open Source',
-    category: 'Open Source',
-    description: 'Self-hosted, fully customizable agent framework. Maximum control and privacy for technically capable users.',
-    score: 7.9,
-    tags: ['Open Source', 'Self-Hosted', 'Technical'],
-    highlight: false,
-    badge: 'Open Source Pick',
-  },
-  {
-    name: 'Harvey AI',
-    maker: 'Harvey',
-    category: 'Legal & Professional',
-    description: 'Specialized legal agent for contract review, research, and document drafting. Trusted by top law firms.',
-    score: 8.8,
-    tags: ['Legal', 'Professional', 'Documents'],
-    highlight: false,
-    badge: 'Best for Legal',
-  },
-  {
-    name: 'Elicit',
-    maker: 'Ought',
-    category: 'Research & Science',
-    description: 'AI research assistant specialized in systematic literature review and evidence synthesis for academics.',
-    score: 8.6,
-    tags: ['Academic', 'Research', 'Science'],
-    highlight: false,
-    badge: 'Best for Research',
-  },
-  {
-    name: 'Gorgias AI Agent',
-    maker: 'Gorgias',
-    category: 'E-commerce',
-    description: 'Autonomous customer service agent for online stores. Resolves 80%+ of support tickets without human intervention.',
-    score: 8.2,
-    tags: ['E-commerce', 'Customer Service', 'Shopify'],
-    highlight: false,
-    badge: '',
+    name: "AutoGPT Forge",
+    category: "Open Source",
+    description: "The leading open-source autonomous agent framework. Fully self-hostable, privacy-preserving, and infinitely extensible via the community plugin ecosystem.",
+    tags: ["Open Source", "Self-Host", "Privacy"],
+    icon: "solar:shield-keyhole-linear",
+    color: "green",
+    featured: false,
   },
 ];
-
-const categories = ['All', 'General Purpose', 'Productivity', 'Research', 'Enterprise', 'Open Source', 'Privacy-First', 'Software Engineering'];
 ---
 
 <BaseLayout
-  title="2026 AI Agent Directory — Curated Tools Ranked & Reviewed"
-  description="Browse the most comprehensive directory of personal AI agents for 2026. Ranked by capability, privacy, and ease of use."
+  title="2026 AI Agent Directory"
+  description="The definitive curated directory of personal AI agents in 2026. Compare capabilities, privacy profiles, and integration depth across all major platforms."
 >
   <Header />
 
-  <main class="pt-16">
-    <!-- Hero -->
-    <section class="py-20 bg-hero-gradient relative overflow-hidden">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
-        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2DD4BF]/10 border border-[#2DD4BF]/20 text-[#2DD4BF] text-sm font-medium mb-6">
-          Updated March 2026 — {agents.length} Agents Listed
-        </div>
-        <h1 class="text-4xl sm:text-5xl font-black text-white mb-6">
-          The 2026 AI Agent Directory
+  <main class="relative z-10 pt-32">
+    <!-- Page Hero -->
+    <section class="py-24 border-b border-white/5">
+      <div class="max-w-7xl mx-auto px-6">
+        <span class="text-xs font-mono text-teal-400 uppercase tracking-widest block mb-4">Curated 2026</span>
+        <h1 class="text-5xl md:text-6xl font-normal text-white font-serif leading-tight mb-6">
+          The Agent Directory
         </h1>
-        <p class="text-xl text-slate-300 max-w-2xl mx-auto">
-          Every major personal AI agent platform, ranked and reviewed. Find the right tools for your workflow, privacy needs, and budget.
+        <p class="text-xl text-slate-400 font-light max-w-2xl">
+          Every major personal AI agent platform, independently assessed for capability, privacy, and real-world utility.
         </p>
-      </div>
-    </section>
 
-    <!-- Filter + Grid -->
-    <section class="py-16 bg-[#F8FAFC]">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-        <!-- Category filters -->
-        <div class="flex flex-wrap gap-3 mb-10" id="filter-bar">
-          {categories.map((cat, i) => (
-            <button
-              class={`category-btn px-4 py-2 rounded-xl text-sm font-medium transition-all ${i === 0 ? 'bg-[#0F172A] text-white' : 'bg-white text-[#1E293B] border border-slate-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF]'}`}
-              data-category={cat}
-            >
-              {cat}
+        <!-- Filter Tags -->
+        <div class="flex flex-wrap gap-2 mt-10">
+          {["All", "General Purpose", "Coding", "Research", "Workflow", "Open Source", "Hardware"].map(tag => (
+            <button class={`px-4 py-1.5 text-xs rounded-full border transition-all ${tag === 'All' ? 'bg-teal-500/10 border-teal-500/20 text-teal-300' : 'border-white/10 text-slate-500 hover:text-white hover:border-white/20'}`}>
+              {tag}
             </button>
           ))}
         </div>
+      </div>
+    </section>
 
-        <!-- Agent Grid -->
-        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6" id="agent-grid">
-          {agents.map(agent => (
-            <div
-              class={`agent-card bg-white rounded-3xl p-6 border shadow-sm transition-all duration-200 hover:shadow-md hover:-translate-y-1 ${agent.highlight ? 'border-[#2DD4BF]/40 shadow-[#2DD4BF]/10' : 'border-slate-200'}`}
-              data-category={agent.category}
-            >
-              <div class="flex items-start justify-between mb-4">
+    <!-- Featured Agents -->
+    <section class="py-16 border-b border-white/5">
+      <div class="max-w-7xl mx-auto px-6">
+        <h2 class="text-xs font-mono text-teal-400 uppercase tracking-widest mb-8">Featured Picks for 2026</h2>
+        <div class="grid md:grid-cols-2 gap-6">
+          {agents.filter(a => a.featured).map(agent => (
+            <div class="relative rounded-2xl border border-teal-500/20 bg-gradient-to-br from-teal-500/5 to-[#08080a] p-8 overflow-hidden group hover:border-teal-500/40 transition-all">
+              <div class="absolute top-4 right-4">
+                <span class="text-[10px] font-mono text-teal-400 bg-teal-500/10 border border-teal-500/20 px-2 py-1 rounded">FEATURED</span>
+              </div>
+              <div class="flex items-start gap-4 mb-4">
+                <div class="w-12 h-12 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400 shrink-0">
+                  <iconify-icon icon={agent.icon} class="text-xl"></iconify-icon>
+                </div>
                 <div>
-                  <h3 class="font-bold text-[#0F172A] text-lg">{agent.name}</h3>
-                  <div class="text-slate-500 text-sm">{agent.maker}</div>
-                </div>
-                <div class="flex flex-col items-end gap-2">
-                  <div class="flex items-center gap-1">
-                    <span class="text-2xl font-black text-[#0F172A]">{agent.score}</span>
-                    <span class="text-slate-400 text-sm">/10</span>
-                  </div>
-                  {agent.badge && (
-                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#2DD4BF]/10 text-[#2DD4BF]">{agent.badge}</span>
-                  )}
+                  <h3 class="text-white font-normal text-lg">{agent.name}</h3>
+                  <span class="text-xs text-slate-500">{agent.category}</span>
                 </div>
               </div>
-
-              <p class="text-slate-600 text-sm leading-relaxed mb-4">{agent.description}</p>
-
-              <div class="flex flex-wrap gap-2 mb-4">
-                <span class="text-xs px-2 py-1 rounded-lg bg-[#8B5CF6]/10 text-[#8B5CF6] font-medium">{agent.category}</span>
+              <p class="text-slate-400 text-sm leading-relaxed mb-4">{agent.description}</p>
+              <div class="flex flex-wrap gap-2">
                 {agent.tags.map(tag => (
-                  <span class="text-xs px-2 py-1 rounded-lg bg-slate-100 text-slate-600">{tag}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded border border-white/10 text-slate-500">{tag}</span>
                 ))}
-              </div>
-
-              <!-- Score bar -->
-              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                <div
-                  class="h-full rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#8B5CF6]"
-                  style={`width: ${(agent.score / 10) * 100}%`}
-                ></div>
               </div>
             </div>
           ))}
@@ -212,43 +148,34 @@ const categories = ['All', 'General Purpose', 'Productivity', 'Research', 'Enter
       </div>
     </section>
 
-    <!-- CTA -->
-    <section class="py-20 bg-[#0F172A]">
-      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <h2 class="text-3xl font-bold text-white mb-4">Not Sure Which Agent to Start With?</h2>
-        <p class="text-slate-400 text-lg mb-8">Take our 4-question quiz and get a personalized recommendation in under 2 minutes.</p>
-        <a href="/quiz" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all">
-          Take the Agent Readiness Quiz
-        </a>
+    <!-- All Agents Grid -->
+    <section class="py-16">
+      <div class="max-w-7xl mx-auto px-6">
+        <h2 class="text-xs font-mono text-slate-500 uppercase tracking-widest mb-8">All Agents</h2>
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {agents.filter(a => !a.featured).map(agent => (
+            <div class="rounded-xl border border-white/5 bg-[#08080a] p-6 hover:border-white/20 transition-all group">
+              <div class="flex items-start gap-3 mb-3">
+                <div class="w-10 h-10 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 shrink-0 group-hover:text-teal-400 transition-colors">
+                  <iconify-icon icon={agent.icon} class="text-lg"></iconify-icon>
+                </div>
+                <div>
+                  <h3 class="text-white font-normal text-sm">{agent.name}</h3>
+                  <span class="text-[10px] text-slate-600">{agent.category}</span>
+                </div>
+              </div>
+              <p class="text-slate-500 text-xs leading-relaxed mb-3">{agent.description}</p>
+              <div class="flex flex-wrap gap-1.5">
+                {agent.tags.map(tag => (
+                  <span class="text-[9px] px-1.5 py-0.5 rounded border border-white/5 text-slate-600">{tag}</span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   </main>
 
   <Footer />
 </BaseLayout>
-
-<script>
-  const filterBtns = document.querySelectorAll<HTMLButtonElement>('.category-btn');
-  const cards = document.querySelectorAll<HTMLElement>('.agent-card');
-
-  filterBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const category = btn.dataset.category;
-
-      filterBtns.forEach(b => {
-        b.classList.remove('bg-[#0F172A]', 'text-white');
-        b.classList.add('bg-white', 'text-[#1E293B]', 'border', 'border-slate-200');
-      });
-      btn.classList.add('bg-[#0F172A]', 'text-white');
-      btn.classList.remove('bg-white', 'text-[#1E293B]', 'border', 'border-slate-200');
-
-      cards.forEach(card => {
-        if (category === 'All' || card.dataset.category === category) {
-          card.style.display = '';
-        } else {
-          card.style.display = 'none';
-        }
-      });
-    });
-  });
-</script>

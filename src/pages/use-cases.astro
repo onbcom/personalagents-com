@@ -2,131 +2,79 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import personas from '../data/personas.json';
+
+const personas = [
+  { slug: "executive-assistants-ai-agents", name: "Executive Assistants", icon: "solar:case-linear", color: "teal", desc: "Autonomous scheduling, inbox triage, and meeting prep." },
+  { slug: "software-engineers-ai-agents", name: "Software Engineers", icon: "solar:code-linear", color: "indigo", desc: "Code review, CI/CD management, and automated debugging." },
+  { slug: "content-creators-ai-agents", name: "Content Creators", icon: "solar:pen-linear", color: "violet", desc: "Research, drafting, SEO, and multi-platform publishing." },
+  { slug: "real-estate-agents-ai-agents", name: "Real Estate Agents", icon: "solar:home-linear", color: "orange", desc: "Lead qualification, market analysis, and client comms." },
+  { slug: "financial-planners-ai-agents", name: "Financial Planners", icon: "solar:chart-linear", color: "green", desc: "Portfolio monitoring, reporting, and compliance alerts." },
+  { slug: "ecommerce-managers-ai-agents", name: "E-commerce Managers", icon: "solar:shop-linear", color: "yellow", desc: "Inventory alerts, pricing optimization, and ad management." },
+  { slug: "students-ai-agents", name: "Students", icon: "solar:book-linear", color: "blue", desc: "Research synthesis, deadline tracking, and study scheduling." },
+  { slug: "research-scientists-ai-agents", name: "Research Scientists", icon: "solar:atom-linear", color: "cyan", desc: "Literature review, data analysis, and experiment logging." },
+  { slug: "digital-nomads-ai-agents", name: "Digital Nomads", icon: "solar:earth-linear", color: "sky", desc: "Travel logistics, timezone management, and remote work tools." },
+  { slug: "healthcare-admins-ai-agents", name: "Healthcare Admins", icon: "solar:heart-pulse-linear", color: "rose", desc: "Appointment scheduling, billing, and compliance tracking." },
+];
+
+const colorMap: Record<string, string> = {
+  teal: "text-teal-400 bg-teal-500/10 border-teal-500/20 hover:border-teal-500/40",
+  indigo: "text-indigo-400 bg-indigo-500/10 border-indigo-500/20 hover:border-indigo-500/40",
+  violet: "text-violet-400 bg-violet-500/10 border-violet-500/20 hover:border-violet-500/40",
+  orange: "text-orange-400 bg-orange-500/10 border-orange-500/20 hover:border-orange-500/40",
+  green: "text-green-400 bg-green-500/10 border-green-500/20 hover:border-green-500/40",
+  yellow: "text-yellow-400 bg-yellow-500/10 border-yellow-500/20 hover:border-yellow-500/40",
+  blue: "text-blue-400 bg-blue-500/10 border-blue-500/20 hover:border-blue-500/40",
+  cyan: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20 hover:border-cyan-500/40",
+  sky: "text-sky-400 bg-sky-500/10 border-sky-500/20 hover:border-sky-500/40",
+  rose: "text-rose-400 bg-rose-500/10 border-rose-500/20 hover:border-rose-500/40",
+};
 ---
 
 <BaseLayout
-  title="AI Agent Use Cases by Profession — 2026 Guide"
-  description="Explore how AI agents are transforming work across 10 professions. Find the right agent stack for your specific role and workflow."
+  title="AI Agent Use Cases by Persona"
+  description="Explore how personal AI agents are tailored for your specific profession. Detailed guides for 10 personas — from software engineers to healthcare admins."
 >
   <Header />
 
-  <main class="pt-16">
-    <!-- Hero -->
-    <section class="py-20 bg-hero-gradient relative overflow-hidden">
-      <div class="absolute inset-0 pointer-events-none">
-        <div class="absolute bottom-0 right-0 w-96 h-96 bg-[#2DD4BF] rounded-full blur-3xl" style="opacity:0.05;"></div>
-      </div>
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div class="max-w-3xl mx-auto text-center">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#8B5CF6]/10 border border-[#8B5CF6]/20 text-[#8B5CF6] text-sm font-medium mb-6">
-            pSEO Use Cases Hub
-          </div>
-          <h1 class="text-4xl sm:text-5xl font-black text-white mb-6">
-            AI Agents For <span class="text-gradient">Your Profession</span>
-          </h1>
-          <p class="text-xl text-slate-300 leading-relaxed">
-            The best AI agents aren't generic — they're configured for your specific role, tools, and goals. Explore curated agent stacks for 10 professions.
-          </p>
-        </div>
+  <main class="relative z-10 pt-32">
+    <!-- Page Hero -->
+    <section class="py-24 border-b border-white/5">
+      <div class="max-w-7xl mx-auto px-6 text-center">
+        <span class="text-xs font-mono text-teal-400 uppercase tracking-widest block mb-4">Industry Adaptability</span>
+        <h1 class="text-5xl md:text-6xl font-normal text-white font-serif leading-tight mb-6">
+          Persona-Driven Agent Use Cases
+        </h1>
+        <p class="text-xl text-slate-400 font-light max-w-2xl mx-auto">
+          Generalized intelligence, specifically configured. Explore how autonomous agents are deployed across 10 high-impact professional roles in 2026.
+        </p>
       </div>
     </section>
 
-    <!-- Persona Cards Grid -->
-    <section class="py-20 bg-[#F8FAFC]">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center mb-12">
-          <h2 class="text-3xl font-bold text-[#0F172A] mb-3">Choose Your Profession</h2>
-          <p class="text-[#1E293B] text-lg">Get a personalized agent stack recommendation, real case studies, and setup guidance.</p>
-        </div>
-
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {personas.map((persona) => (
+    <!-- Persona Grid -->
+    <section class="py-24">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {personas.map(persona => (
             <a
               href={`/for/${persona.slug}`}
-              class="group bg-white rounded-3xl p-6 border border-slate-200 shadow-sm hover:border-[#2DD4BF]/40 hover:shadow-md transition-all duration-200 hover:-translate-y-1"
+              class={`group relative rounded-2xl border bg-[#08080a] p-8 overflow-hidden transition-all duration-300 ${colorMap[persona.color]}`}
             >
-              <div class="mb-4">
-                <span class="text-xs font-semibold px-2 py-1 rounded-lg bg-[#8B5CF6]/10 text-[#8B5CF6]">{persona.category}</span>
+              <div class="flex items-start gap-4 mb-4">
+                <div class={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border ${colorMap[persona.color].split(' ').filter(c => c.startsWith('bg-') || c.startsWith('border-')).join(' ')}`}>
+                  <iconify-icon icon={persona.icon} class={`text-xl ${colorMap[persona.color].split(' ')[0]}`}></iconify-icon>
+                </div>
+                <div>
+                  <h3 class="text-white font-normal text-lg leading-tight">{persona.name}</h3>
+                  <p class="text-slate-500 text-xs mt-1">{persona.desc}</p>
+                </div>
               </div>
-              <h3 class="font-bold text-[#0F172A] text-xl mb-2 group-hover:text-[#2DD4BF] transition-colors">
-                {persona.name}
-              </h3>
-              <p class="text-slate-600 text-sm leading-relaxed mb-4 line-clamp-3">
-                {persona.description}
-              </p>
-              <div class="flex items-center gap-2 text-[#2DD4BF] text-sm font-medium">
-                <span>View Agent Stack</span>
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 7h12M7 1l6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div class="flex items-center gap-1 text-xs text-slate-600 group-hover:text-slate-400 transition-colors">
+                <span>View full guide</span>
+                <iconify-icon icon="solar:arrow-right-linear" class="text-xs"></iconify-icon>
               </div>
             </a>
           ))}
         </div>
-      </div>
-    </section>
-
-    <!-- Why Profession-Specific Section -->
-    <section class="py-20 bg-[#0F172A]">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid lg:grid-cols-2 gap-16 items-center">
-          <div>
-            <h2 class="text-3xl font-bold text-white mb-6">Why Profession-Specific Agents Matter</h2>
-            <div class="space-y-4">
-              <div class="flex gap-4">
-                <div class="w-8 h-8 rounded-lg bg-[#2DD4BF]/15 flex items-center justify-center shrink-0">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#2DD4BF" stroke-width="2"><path d="M13 2H3a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1V3a1 1 0 00-1-1z"/><path d="M5 6h6M5 9h4"/></svg>
-                </div>
-                <div>
-                  <h4 class="text-white font-semibold mb-1">Pre-configured tool integrations</h4>
-                  <p class="text-slate-400 text-sm">Each profession connects to the specific apps and data sources that matter for that role — not a generic setup.</p>
-                </div>
-              </div>
-              <div class="flex gap-4">
-                <div class="w-8 h-8 rounded-lg bg-[#8B5CF6]/15 flex items-center justify-center shrink-0">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#8B5CF6" stroke-width="2"><path d="M8 1v14M1 8h14"/></svg>
-                </div>
-                <div>
-                  <h4 class="text-white font-semibold mb-1">Role-specific language and context</h4>
-                  <p class="text-slate-400 text-sm">An agent for a research scientist understands citation formats, p-values, and methodology. A real estate agent understands CAP rates and comps.</p>
-                </div>
-              </div>
-              <div class="flex gap-4">
-                <div class="w-8 h-8 rounded-lg bg-[#2DD4BF]/15 flex items-center justify-center shrink-0">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#2DD4BF" stroke-width="2"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/></svg>
-                </div>
-                <div>
-                  <h4 class="text-white font-semibold mb-1">Faster time-to-value</h4>
-                  <p class="text-slate-400 text-sm">Starting with a profession-specific setup reduces the configuration time from weeks to hours.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="card-glass rounded-3xl p-8">
-            <h3 class="text-white font-bold text-xl mb-6">Popular Starting Points</h3>
-            <div class="space-y-3">
-              {personas.slice(0, 5).map(p => (
-                <a href={`/for/${p.slug}`} class="flex items-center justify-between p-3 rounded-xl hover:bg-white/5 transition-colors group">
-                  <div>
-                    <div class="text-white font-medium text-sm">{p.name}</div>
-                    <div class="text-slate-500 text-xs">{p.agentStack[0].name} + {p.agentStack.length - 1} more</div>
-                  </div>
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" class="text-slate-500 group-hover:text-[#2DD4BF] transition-colors"><path d="M1 7h12M7 1l6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </a>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Quiz CTA -->
-    <section class="py-20 bg-[#F8FAFC]">
-      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <h2 class="text-3xl font-bold text-[#0F172A] mb-4">Not Sure Which Category Fits You?</h2>
-        <p class="text-[#1E293B] text-lg mb-8">Take the Agent Readiness Quiz and we'll match you to the right use case and agent stack automatically.</p>
-        <a href="/quiz" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all">
-          Find My Agent Stack
-        </a>
       </div>
     </section>
   </main>

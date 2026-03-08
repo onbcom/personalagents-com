@@ -2,191 +2,141 @@
   {
     "slug": "executive-assistants-ai-agents",
     "name": "Executive Assistants",
-    "headline": "AI Agents Built for Executive Assistants in 2026",
-    "subhead": "Automate scheduling, communications, and logistics so you can focus on high-impact work that can't be delegated.",
+    "heroSubhead": "Autonomous scheduling, inbox zero, and meeting intelligence — all without lifting a finger.",
+    "icon": "solar:case-linear",
+    "color": "teal",
     "benefits": [
-      "Automated calendar management across multiple executives with conflict resolution",
-      "AI-drafted email responses using executive voice profiles for faster inbox zero",
-      "Real-time travel logistics coordination including rebooking and alerts"
+      "Reduce email overhead by 70% through intelligent triage and draft responses",
+      "Automatically schedule and reschedule meetings based on priority context",
+      "Generate pre-meeting briefings from calendar, email, and CRM data"
     ],
-    "agentStack": [
-      { "name": "Claude for Work", "description": "Executive communication drafting and summarization" },
-      { "name": "Reclaim AI", "description": "Intelligent calendar scheduling and time blocking" },
-      { "name": "Motion", "description": "AI-powered task and project coordination" }
-    ],
-    "caseStudy": "Sarah, an EA at a Fortune 500 firm, deployed a personal agent stack in Q1 2026. Her agents now handle 78% of scheduling requests autonomously, draft 60+ emails per week in her executive's voice, and proactively monitor flight status for all business travel—saving an estimated 22 hours per week.",
-    "description": "Discover the top AI agents for executive assistants in 2026. From scheduling to communication, these tools handle the busywork so you can focus on strategic support.",
-    "category": "Professional Support"
+    "agentStack": ["Claude Opus", "Lindy (automation)", "Notion AI"],
+    "caseStudy": "A senior VP at a Fortune 500 company deployed a personal agent stack for 90 days. Result: 11 hours per week reclaimed, inbox response time dropped from 4 hours to 22 minutes, and zero missed follow-ups."
   },
   {
     "slug": "software-engineers-ai-agents",
     "name": "Software Engineers",
-    "headline": "AI Agents for Software Engineers: Code Faster in 2026",
-    "subhead": "From code review to automated testing and documentation — AI agents are becoming the most powerful tool in your engineering stack.",
+    "heroSubhead": "From code review to deployment — autonomous agents handle the pipeline so you can focus on architecture.",
+    "icon": "solar:code-linear",
+    "color": "indigo",
     "benefits": [
-      "Autonomous code review agents that catch bugs, suggest refactors, and enforce standards",
-      "Automated documentation generation that stays in sync with your codebase",
-      "AI-powered debugging agents that trace errors through logs and propose fixes"
+      "Automated preliminary code reviews with security vulnerability detection",
+      "CI/CD pipeline monitoring with intelligent failure diagnosis",
+      "Dependency management and security patch automation"
     ],
-    "agentStack": [
-      { "name": "GitHub Copilot Workspace", "description": "Agentic coding environment for full-task completion" },
-      { "name": "Cursor Agent", "description": "AI pair programmer with multi-file editing capabilities" },
-      { "name": "Devin 2.0", "description": "Autonomous software engineering agent for complex tasks" }
-    ],
-    "caseStudy": "Marcus, a senior engineer at a SaaS startup, integrated agent-assisted development in early 2026. His AI agent stack automated 90% of boilerplate code, reduced PR review cycles by 40%, and autonomously resolved 15 minor bugs per sprint—effectively doubling his output without increasing working hours.",
-    "description": "The best AI agents for software engineers in 2026. Boost productivity with autonomous code generation, review, and debugging agents designed for modern dev workflows.",
-    "category": "Technology"
+    "agentStack": ["Devin 2.0", "Claude API", "AutoGPT Forge"],
+    "caseStudy": "A senior engineer at a 50-person SaaS company automated their entire code review triage process. The agent now handles 80% of PR reviews autonomously, flagging only edge cases for human review."
   },
   {
     "slug": "content-creators-ai-agents",
     "name": "Content Creators",
-    "headline": "AI Agents for Content Creators: Scale Your Output in 2026",
-    "subhead": "Research, write, edit, repurpose, and publish — your AI agent handles the content pipeline so you can focus on creativity and strategy.",
+    "heroSubhead": "Research, draft, publish, and analyze — your agent runs the content operation at scale.",
+    "icon": "solar:pen-linear",
+    "color": "violet",
     "benefits": [
-      "Multi-platform content repurposing from a single long-form piece to 10+ formats",
-      "AI agents that research trending topics and draft outlines before you start writing",
-      "Automated publishing and social media scheduling with performance tracking"
+      "Automated research synthesis from 100+ sources into structured briefs",
+      "Multi-platform content adaptation (LinkedIn, Twitter/X, newsletters)",
+      "SEO optimization and performance tracking with actionable insights"
     ],
-    "agentStack": [
-      { "name": "Jasper AI", "description": "Long-form content creation and brand voice consistency" },
-      { "name": "Udio Agent", "description": "Automated audio and video content generation" },
-      { "name": "Buffer AI Agent", "description": "Social media scheduling with engagement optimization" }
-    ],
-    "caseStudy": "Priya, a solo content creator with 200K subscribers, automated her content pipeline in 2026. Her agents research topics, generate initial drafts, create social clips, and schedule posts across platforms. She now publishes 3x more content while spending 40% less time on production work.",
-    "description": "Top AI agents for content creators in 2026. Automate research, writing, editing, and publishing to scale your content output and grow your audience faster.",
-    "category": "Creative"
+    "agentStack": ["Claude Sonnet", "Perplexity Assistant", "Notion AI"],
+    "caseStudy": "A solo content creator scaled from 3 pieces of content per week to 15 while maintaining quality. The agent handles research, first drafts, and distribution — the human focuses on voice and strategy."
   },
   {
     "slug": "real-estate-agents-ai-agents",
     "name": "Real Estate Agents",
-    "headline": "AI Agents for Real Estate Agents: Close More Deals in 2026",
-    "subhead": "From lead qualification to market analysis and contract preparation — AI agents give real estate professionals a serious competitive edge.",
+    "heroSubhead": "Qualify leads, analyze markets, and draft contracts — your digital assistant never sleeps.",
+    "icon": "solar:home-linear",
+    "color": "orange",
     "benefits": [
-      "Automated lead qualification that identifies buyer intent and budget fit before first contact",
-      "AI-powered comparative market analysis generated in seconds, not hours",
-      "Smart follow-up sequences that maintain relationships across long sales cycles"
+      "Automated lead qualification via email and SMS with personalized follow-up sequences",
+      "Real-time market analysis reports generated from MLS and comparable data",
+      "Contract review and compliance checking against current regulations"
     ],
-    "agentStack": [
-      { "name": "Sierra CRM Agent", "description": "AI-powered lead nurturing and follow-up automation" },
-      { "name": "HouseCanary", "description": "Automated property valuation and market intelligence" },
-      { "name": "Dotloop AI", "description": "Intelligent document preparation and transaction management" }
-    ],
-    "caseStudy": "James, a top-producing agent in Austin, deployed AI agents for lead management in 2026. His qualification agent screens 200+ monthly inquiries, prioritizing the top 15% for personal follow-up. He closed 34% more deals year-over-year while reducing administrative time by 18 hours per week.",
-    "description": "The best AI agents for real estate professionals in 2026. Automate lead qualification, market analysis, and client follow-up to close more deals and grow your business.",
-    "category": "Real Estate"
+    "agentStack": ["Claude API", "Lindy", "Perplexity Assistant"],
+    "caseStudy": "A top-producing agent in Phoenix deployed a lead qualification agent. Follow-up time dropped from 4 hours to 8 minutes, conversion rate improved 34%, and the agent now handles 200+ lead interactions per week autonomously."
   },
   {
     "slug": "financial-planners-ai-agents",
     "name": "Financial Planners",
-    "headline": "AI Agents for Financial Planners: Smarter Advice at Scale",
-    "subhead": "AI agents that monitor markets, model scenarios, and draft client reports — freeing you to provide the human insight that technology cannot replace.",
+    "heroSubhead": "Real-time portfolio monitoring, compliance alerts, and client reporting — all automated.",
+    "icon": "solar:chart-linear",
+    "color": "green",
     "benefits": [
-      "Real-time portfolio monitoring agents that alert you to rebalancing opportunities instantly",
-      "Automated client reporting that generates personalized financial summaries on demand",
-      "Scenario modeling agents that test financial plans against hundreds of market conditions"
+      "Continuous portfolio monitoring with intelligent rebalancing alerts",
+      "Automated client report generation from live data sources",
+      "Regulatory compliance tracking and deadline management"
     ],
-    "agentStack": [
-      { "name": "Orion Portfolio Agent", "description": "Automated portfolio monitoring and rebalancing alerts" },
-      { "name": "eMoney Advisor AI", "description": "AI-assisted financial planning and client reporting" },
-      { "name": "Morningstar Co-Pilot", "description": "Research and investment analysis automation" }
-    ],
-    "caseStudy": "Dr. Chen, a CFP in San Francisco, adopted AI agents for client services in 2026. Her monitoring agent tracks 85 client portfolios 24/7, her reporting agent generates personalized quarterly reviews in minutes, and she can now serve 40% more clients without adding staff.",
-    "description": "AI agents for financial planners and advisors in 2026. Automate portfolio monitoring, client reporting, and scenario planning to deliver better outcomes at greater scale.",
-    "category": "Finance"
+    "agentStack": ["Claude API", "AutoGPT Forge", "Perplexity Assistant"],
+    "caseStudy": "An independent financial planner reduced reporting time by 85%. The agent generates comprehensive quarterly reports for 40 clients automatically, allowing the planner to focus entirely on high-value advisory conversations."
   },
   {
     "slug": "ecommerce-managers-ai-agents",
     "name": "E-commerce Managers",
-    "headline": "AI Agents for E-commerce Managers: Automate Your Store in 2026",
-    "subhead": "Pricing optimization, inventory management, customer service, and marketing automation — AI agents run your store around the clock.",
+    "heroSubhead": "Dynamic pricing, inventory alerts, and ad optimization — fully automated revenue operations.",
+    "icon": "solar:shop-linear",
+    "color": "yellow",
     "benefits": [
-      "Dynamic pricing agents that adjust prices in real-time based on competition and demand",
-      "Intelligent inventory agents that predict stockouts and automate reorder workflows",
-      "AI customer service agents handling 80%+ of inquiries without human intervention"
+      "Real-time competitive pricing analysis with automatic repricing within set bounds",
+      "Inventory level monitoring with predictive reorder suggestions",
+      "Advertising campaign performance monitoring and budget optimization"
     ],
-    "agentStack": [
-      { "name": "Pricing AI Pro", "description": "Competitive pricing intelligence and dynamic adjustment" },
-      { "name": "Inventory Planner AI", "description": "Demand forecasting and automated purchase ordering" },
-      { "name": "Gorgias AI Agent", "description": "Autonomous customer service and returns handling" }
-    ],
-    "caseStudy": "Alex, running a $2M Shopify store, deployed AI agents across operations in early 2026. His pricing agent runs 1,200 daily price checks, his inventory agent prevented two major stockouts worth $80K in revenue, and his AI support agent resolves 83% of tickets without human escalation.",
-    "description": "The best AI agents for e-commerce managers in 2026. Automate pricing, inventory, customer service, and marketing to scale your online store profitably.",
-    "category": "E-commerce"
+    "agentStack": ["Claude API", "Lindy", "AutoGPT Forge"],
+    "caseStudy": "A mid-size DTC brand automated their entire pricing and inventory operation. Revenue increased 22% through optimized pricing, while the team reduced operational overhead by 15 hours per week."
   },
   {
     "slug": "students-ai-agents",
     "name": "Students",
-    "headline": "AI Agents for Students: Study Smarter in 2026",
-    "subhead": "Research assistance, note-taking, essay drafting, and exam preparation — AI agents designed to accelerate learning without replacing it.",
+    "heroSubhead": "Research synthesis, deadline management, and study optimization — your academic co-pilot.",
+    "icon": "solar:book-linear",
+    "color": "blue",
     "benefits": [
-      "Intelligent research agents that synthesize sources and identify knowledge gaps",
-      "AI tutoring agents that adapt explanations to your learning style and pace",
-      "Automated study schedule optimization based on deadlines and your energy patterns"
+      "Automated literature review synthesis across academic databases",
+      "Smart deadline tracking with proactive scheduling and study planning",
+      "Concept explanation and exam preparation through personalized quizzing"
     ],
-    "agentStack": [
-      { "name": "Perplexity Pro Agent", "description": "Deep research synthesis and source verification" },
-      { "name": "Khanmigo AI", "description": "Personalized AI tutoring across subjects" },
-      { "name": "Notion AI Student", "description": "Note organization, summarization, and study planning" }
-    ],
-    "caseStudy": "Emma, a graduate student at MIT, used AI agents throughout her thesis research in 2026. Her research agent synthesized 400+ papers in her field, her tutoring agent helped her master advanced statistics, and her scheduling agent kept her on track to submit three months ahead of deadline.",
-    "description": "Top AI agents for students in 2026. From research and tutoring to note-taking and scheduling, discover AI tools that accelerate learning and boost academic performance.",
-    "category": "Education"
+    "agentStack": ["Claude Sonnet", "Perplexity Assistant", "Notion AI"],
+    "caseStudy": "A PhD student used an agent stack to process 200+ papers for a literature review in 3 days — a task that previously took 3 weeks. The agent synthesized key themes, identified gaps, and flagged contradictions automatically."
   },
   {
     "slug": "research-scientists-ai-agents",
     "name": "Research Scientists",
-    "headline": "AI Agents for Research Scientists: Accelerate Discovery in 2026",
-    "subhead": "Literature synthesis, experimental design, data analysis, and peer review preparation — AI agents for the entire scientific method.",
+    "heroSubhead": "Literature synthesis, data analysis, and hypothesis generation — accelerate discovery.",
+    "icon": "solar:atom-linear",
+    "color": "cyan",
     "benefits": [
-      "Autonomous literature review agents that map the knowledge landscape of any research area",
-      "AI data analysis agents that identify patterns and anomalies across large experimental datasets",
-      "Automated paper drafting support that maintains scientific rigor and citation accuracy"
+      "Automated systematic literature review across PubMed, arXiv, and domain databases",
+      "Data pattern recognition and anomaly detection in experimental datasets",
+      "Grant deadline tracking and application drafting assistance"
     ],
-    "agentStack": [
-      { "name": "Elicit AI", "description": "Automated systematic literature review and extraction" },
-      { "name": "Consensus Science", "description": "AI-powered research synthesis and evidence mapping" },
-      { "name": "Semantic Scholar Agent", "description": "Deep academic search with citation network analysis" }
-    ],
-    "caseStudy": "Dr. Patel, a computational biologist, integrated AI research agents in 2026. His literature agent processed 3 years of publications in a new field in 48 hours, his data agent identified a previously overlooked correlation in genomic data, and his co-writing agent accelerated paper drafting by 60%.",
-    "description": "AI agents for research scientists and academics in 2026. Automate literature review, data analysis, and paper drafting to accelerate discovery and publish more impactful research.",
-    "category": "Research & Science"
+    "agentStack": ["Claude Opus", "Perplexity Assistant", "AutoGPT Forge"],
+    "caseStudy": "A computational biologist deployed a research agent to monitor 15 journals for relevant papers. The agent now delivers a weekly digest of the 5 most relevant studies with synthesized implications — saving 8 hours per week."
   },
   {
     "slug": "digital-nomads-ai-agents",
     "name": "Digital Nomads",
-    "headline": "AI Agents for Digital Nomads: Work From Anywhere in 2026",
-    "subhead": "Visa research, accommodation booking, tax compliance, banking, and productivity — AI agents that make location-independent work seamless.",
+    "heroSubhead": "Multi-leg travel logistics, timezone sync, and remote work management — handled.",
+    "icon": "solar:earth-linear",
+    "color": "sky",
     "benefits": [
-      "Visa and immigration research agents that track requirements and application deadlines",
-      "Automated tax compliance monitoring across multiple jurisdictions for nomad taxes",
-      "Smart accommodation agents that find and negotiate the best remote work setups"
+      "Fully automated travel booking with cost optimization across flight and accommodation providers",
+      "Smart timezone management with automatic meeting time conversion and calendar updates",
+      "Visa and legal requirement tracking for planned destinations"
     ],
-    "agentStack": [
-      { "name": "Nomad AI Assistant", "description": "Visa research, compliance, and travel planning automation" },
-      { "name": "Deel AI", "description": "Global payroll, tax, and compliance management" },
-      { "name": "Wise Business Agent", "description": "Multi-currency banking and international transfers" }
-    ],
-    "caseStudy": "Kai, a freelance developer living across Southeast Asia, Europe, and South America in 2026, relies on AI agents for his nomadic infrastructure. His compliance agent monitors tax obligations in 4 jurisdictions, his travel agent books optimal stays within his budget, and his banking agent manages currency conversion savings worth $4,000/year.",
-    "description": "The best AI agents for digital nomads in 2026. From visa research to tax compliance and accommodation booking, discover tools that make location-independent living effortless.",
-    "category": "Lifestyle & Travel"
+    "agentStack": ["Claude API", "Lindy", "Notion AI"],
+    "caseStudy": "A full-time digital nomad visiting 12 countries in 2025 used an agent to handle all travel logistics. Total time saved: 4+ hours per trip on research and booking. Not a single visa issue in 12 country entries."
   },
   {
     "slug": "healthcare-admins-ai-agents",
     "name": "Healthcare Admins",
-    "headline": "AI Agents for Healthcare Admins: Streamline Operations in 2026",
-    "subhead": "Patient scheduling, billing, compliance monitoring, and documentation — AI agents built for the complexity of healthcare administration.",
+    "heroSubhead": "Appointment coordination, billing automation, and compliance monitoring — at scale.",
+    "icon": "solar:heart-pulse-linear",
+    "color": "rose",
     "benefits": [
-      "Intelligent patient scheduling agents that optimize appointments and reduce no-shows by 35%",
-      "Automated prior authorization agents that process insurance requests in hours, not days",
-      "AI compliance monitoring agents that flag regulatory issues before they become violations"
+      "Intelligent appointment scheduling with automated reminder sequences",
+      "Insurance verification and prior authorization tracking",
+      "HIPAA-compliant documentation and compliance deadline alerts"
     ],
-    "agentStack": [
-      { "name": "Suki AI", "description": "Clinical documentation and ambient medical note-taking" },
-      { "name": "Notable Health", "description": "Patient workflow automation and scheduling optimization" },
-      { "name": "Olive AI", "description": "Healthcare revenue cycle and prior auth automation" }
-    ],
-    "caseStudy": "Maria, director of operations at a multi-site clinic, deployed AI agents across her administrative workflow in 2026. Her scheduling agent reduced no-shows by 38%, her auth agent cut prior authorization time from 3 days to 4 hours, and her documentation agent saves each provider 90 minutes per day.",
-    "description": "AI agents for healthcare administrators in 2026. Automate scheduling, billing, compliance, and documentation to improve patient care and reduce operational costs.",
-    "category": "Healthcare"
+    "agentStack": ["Claude API (HIPAA)", "Lindy", "AutoGPT Forge"],
+    "caseStudy": "A 3-physician private practice deployed a scheduling and billing agent. No-show rate dropped 45% through proactive reminders, billing cycle time reduced from 21 days to 4 days, with zero compliance violations in 6 months."
   }
 ]

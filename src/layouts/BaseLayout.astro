@@ -2,45 +2,46 @@
 import '../styles/global.css';
 
 interface Props {
-  title: string;
+  title?: string;
   description?: string;
   ogImage?: string;
   canonical?: string;
 }
 
 const {
-  title,
-  description = 'PersonalAgents.com — The definitive authority on autonomous personal AI agents. Discover tools, guides, and insights for the 2026 AI era.',
+  title = 'PersonalAgents.com | The Era of Personal AI Agents',
+  description = 'PersonalAgents.com - The premier authority on Personal AI Agents. Discover how autonomous software entities are transforming life and work in 2026.',
   ogImage = '/og-default.png',
   canonical,
 } = Astro.props;
 
 const siteUrl = 'https://personalagents.com';
 const canonicalUrl = canonical || new URL(Astro.url.pathname, siteUrl).toString();
+const pageTitle = title.includes('PersonalAgents.com') ? title : `${title} | PersonalAgents.com`;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class="scroll-smooth" style="--mouse-x: 50%; --mouse-y: 50%;">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="generator" content={Astro.generator} />
 
     <!-- SEO -->
-    <title>{title} | PersonalAgents.com</title>
+    <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:title" content={`${title} | PersonalAgents.com`} />
+    <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={`${siteUrl}${ogImage}`} />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={`${title} | PersonalAgents.com`} />
+    <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={`${siteUrl}${ogImage}`} />
 
@@ -51,11 +52,45 @@ const canonicalUrl = canonical || new URL(Astro.url.pathname, siteUrl).toString(
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Iconify -->
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js" is:inline></script>
   </head>
-  <body class="antialiased">
+
+  <body class="antialiased selection:bg-teal-500/30 font-sans text-slate-400">
+
+    <!-- Global Background Elements -->
+    <div class="fixed inset-0 z-0 pointer-events-none bg-[#020204]">
+      <div class="tech-grid opacity-20"></div>
+      <div class="spotlight-bg"></div>
+      <div class="nebula-container">
+        <div class="nebula-blob bg-teal-500/10 w-[500px] h-[500px] top-[-10%] right-[-10%]"></div>
+        <div class="nebula-blob bg-blue-600/10 w-[600px] h-[600px] bottom-[10%] left-[-10%]" style="animation-delay: 2s;"></div>
+        <div class="nebula-blob bg-indigo-500/5 w-[400px] h-[400px] top-[40%] left-[30%]"></div>
+      </div>
+      <!-- Matrix Rain -->
+      <div class="falling-lines">
+        <div class="falling-line" style="left: 15%; animation-duration: 4s; animation-delay: 0s;"></div>
+        <div class="falling-line" style="left: 35%; animation-duration: 6s; animation-delay: 2s;"></div>
+        <div class="falling-line" style="left: 55%; animation-duration: 5s; animation-delay: 1.5s;"></div>
+        <div class="falling-line" style="left: 80%; animation-duration: 7s; animation-delay: 0.5s;"></div>
+      </div>
+      <div class="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-teal-500/20 to-transparent"></div>
+    </div>
+
     <slot />
+
+    <!-- Mouse Tracking Script -->
+    <script is:inline>
+      document.addEventListener('mousemove', (e) => {
+        requestAnimationFrame(() => {
+          document.documentElement.style.setProperty('--mouse-x', e.clientX + 'px');
+          document.documentElement.style.setProperty('--mouse-y', e.clientY + 'px');
+        });
+      });
+    </script>
   </body>
 </html>

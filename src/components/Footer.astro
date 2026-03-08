@@ -1,101 +1,62 @@
 ---
-const currentYear = 2026;
-
-const columns = [
-  {
-    title: 'About',
-    links: [
-      { href: '/what-is-an-agent', label: 'What Is an Agent?' },
-      { href: '/articles', label: 'Articles & Guides' },
-      { href: '/quiz', label: 'Agent Readiness Quiz' },
-      { href: '/newsletter', label: 'Newsletter' },
-    ],
-  },
-  {
-    title: 'Resources',
-    links: [
-      { href: '/directory', label: '2026 Agent Directory' },
-      { href: '/articles', label: 'Pillar Articles' },
-      { href: '/quiz', label: 'Find Your Agent' },
-      { href: '/use-cases', label: 'Use Cases Hub' },
-    ],
-  },
-  {
-    title: 'pSEO Categories',
-    links: [
-      { href: '/for/software-engineers-ai-agents', label: 'For Software Engineers' },
-      { href: '/for/content-creators-ai-agents', label: 'For Content Creators' },
-      { href: '/for/students-ai-agents', label: 'For Students' },
-      { href: '/for/digital-nomads-ai-agents', label: 'For Digital Nomads' },
-      { href: '/use-cases', label: 'View All →' },
-    ],
-  },
-  {
-    title: 'Legal',
-    links: [
-      { href: '#', label: 'Privacy Policy' },
-      { href: '#', label: 'Terms of Service' },
-      { href: '#', label: 'Cookie Policy' },
-      { href: '#', label: 'Affiliate Disclosure' },
-    ],
-  },
-];
 ---
 
-<footer class="bg-[#0F172A] border-t border-white/8">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-    <!-- Top: Brand + columns -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12">
-      <!-- Brand column -->
-      <div class="lg:col-span-1">
-        <a href="/" class="flex items-center gap-2 mb-4">
-          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-[#2DD4BF] to-[#8B5CF6] flex items-center justify-center">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <circle cx="8" cy="8" r="3" fill="white"/>
-              <circle cx="2" cy="8" r="1.5" fill="white" opacity="0.7"/>
-              <circle cx="14" cy="8" r="1.5" fill="white" opacity="0.7"/>
-            </svg>
+<section class="overflow-hidden bg-transparent w-full border-white/5 border-t pt-32 pb-12 relative">
+  <div class="absolute inset-0 bg-[#020204]/70 -z-10"></div>
+
+  <div class="max-w-6xl mx-auto px-6 relative z-10">
+    <!-- Footer Card -->
+    <div class="relative rounded-2xl border border-white/10 bg-[#0a0a0c]/80 backdrop-blur-2xl p-8 md:p-16 overflow-hidden shadow-2xl mb-20">
+      <div class="absolute inset-0 bg-gradient-to-br from-teal-500/5 to-transparent pointer-events-none"></div>
+
+      <div class="flex flex-col md:flex-row gap-16 justify-between items-center">
+        <div class="max-w-md">
+          <div class="flex items-center gap-3 mb-6">
+            <div class="w-12 h-12 rounded-lg bg-teal-500/10 border border-teal-500/20 flex items-center justify-center">
+              <iconify-icon icon="solar:cpu-linear" class="text-teal-400 text-2xl"></iconify-icon>
+            </div>
+            <span class="text-2xl font-normal text-white">PersonalAgents.com</span>
           </div>
-          <span class="text-white font-bold text-lg">PersonalAgents</span>
-        </a>
-        <p class="text-slate-400 text-sm leading-relaxed">
-          The definitive authority on autonomous personal AI agents for 2026.
-        </p>
-        <div class="flex gap-3 mt-6">
-          <a href="https://twitter.com" target="_blank" rel="noopener" class="w-9 h-9 rounded-lg bg-white/5 border border-white/8 flex items-center justify-center text-slate-400 hover:text-[#2DD4BF] hover:border-[#2DD4BF]/30 transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-          </a>
-          <a href="https://linkedin.com" target="_blank" rel="noopener" class="w-9 h-9 rounded-lg bg-white/5 border border-white/8 flex items-center justify-center text-slate-400 hover:text-[#2DD4BF] hover:border-[#2DD4BF]/30 transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
-          </a>
+          <p class="text-base text-slate-400 mb-8 leading-relaxed">
+            Providing education, directory listings, and strategic foresight on autonomous systems. Navigate the 2026 transition with clarity.
+          </p>
+        </div>
+
+        <!-- Newsletter Subscription -->
+        <div class="flex-1 w-full max-w-md">
+          <div class="bg-white/[0.02] border border-white/5 rounded-xl p-6">
+            <h3 class="text-white font-normal text-lg mb-2">Get the 2026 Readiness Report</h3>
+            <p class="text-xs text-slate-500 mb-6">Join 150,000+ professionals preparing for the agentic economy.</p>
+            <form class="space-y-4" onsubmit="event.preventDefault(); this.querySelector('button').textContent = '✓ Report Sent!';">
+              <input
+                type="email"
+                placeholder="Enter your best email"
+                required
+                class="w-full bg-black/40 border border-white/10 rounded-md px-4 py-3 text-sm text-white focus:border-teal-500/50 focus:outline-none transition-colors"
+              />
+              <button type="submit" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-medium py-3 rounded-md transition-all active:scale-95">
+                Download PDF Report
+              </button>
+            </form>
+          </div>
         </div>
       </div>
 
-      <!-- Link columns -->
-      {columns.map(col => (
-        <div>
-          <h3 class="text-white font-semibold text-sm mb-4 tracking-wide uppercase">{col.title}</h3>
-          <ul class="space-y-3">
-            {col.links.map(link => (
-              <li>
-                <a href={link.href} class="text-slate-400 hover:text-[#2DD4BF] text-sm transition-colors">
-                  {link.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+      <div class="mt-16 pt-8 border-t border-white/5 flex flex-col md:flex-row gap-6 text-xs text-slate-500 items-center justify-between">
+        <div class="max-w-lg">
+          <strong class="text-slate-400 font-normal block mb-1">Disclaimer:</strong>
+          PersonalAgents.com provides education on autonomous systems. Always verify agent permissions, API connections, and Guardrail settings before enabling financial execution or accessing sensitive private networks.
         </div>
-      ))}
+        <div class="flex gap-6 shrink-0 mt-4 md:mt-0">
+          <a href="#" class="hover:text-white transition-colors">Privacy Policy</a>
+          <a href="#" class="hover:text-white transition-colors">Terms of Service</a>
+          <a href="/directory" class="hover:text-white transition-colors">Directory Listing</a>
+        </div>
+      </div>
     </div>
 
-    <!-- Bottom bar -->
-    <div class="mt-12 pt-8 border-t border-white/8 flex flex-col sm:flex-row justify-between items-center gap-4">
-      <p class="text-slate-500 text-sm">
-        © {currentYear} PersonalAgents.com. All rights reserved.
-      </p>
-      <p class="text-slate-600 text-xs text-center sm:text-right max-w-xl">
-        Information provided is for educational purposes regarding emerging AI technologies. Always review agent permissions before granting access to financial or private data.
-      </p>
+    <div class="text-center text-xs text-slate-600 font-mono">
+      © 2026 PersonalAgents.com. All rights reserved.
     </div>
   </div>
-</footer>
+</section>

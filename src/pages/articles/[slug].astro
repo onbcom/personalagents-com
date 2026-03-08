@@ -2,7 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
-import { getCollection, render } from 'astro:content';
+import { getCollection } from 'astro:content';
 
 export async function getStaticPaths() {
   const articles = await getCollection('articles');
@@ -13,16 +13,11 @@ export async function getStaticPaths() {
 }
 
 const { article } = Astro.props;
-const { Content } = await render(article);
+const { Content } = await article.render();
 
 function formatDate(date: Date) {
-  return new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(date));
+  return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 }
-
-const allArticles = (await getCollection('articles'))
-  .filter(a => a.slug !== article.slug)
-  .sort((a, b) => new Date(b.data.pubDate).valueOf() - new Date(a.data.pubDate).valueOf())
-  .slice(0, 3);
 ---
 
 <BaseLayout
@@ -31,122 +26,68 @@ const allArticles = (await getCollection('articles'))
 >
   <Header />
 
-  <main class="pt-16">
-    <!-- Hero -->
-    <section class="py-16 bg-hero-gradient relative overflow-hidden">
-      <div class="absolute inset-0 pointer-events-none">
-        <div class="absolute top-1/3 right-1/4 w-64 h-64 bg-[#8B5CF6] rounded-full blur-3xl" style="opacity:0.07;"></div>
-      </div>
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div class="flex items-center gap-3 mb-6">
-          <a href="/articles" class="text-slate-400 hover:text-[#2DD4BF] transition-colors text-sm flex items-center gap-1">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 1L3 7l6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Articles
-          </a>
-          <span class="text-slate-600">/</span>
-          <span class="text-[#2DD4BF] text-xs font-semibold px-2 py-1 rounded-lg bg-[#2DD4BF]/10">{article.data.category}</span>
+  <main class="relative z-10 pt-32">
+    <!-- Article Hero -->
+    <section class="py-16 border-b border-white/5">
+      <div class="max-w-3xl mx-auto px-6">
+        <a href="/articles" class="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-teal-400 transition-colors mb-8">
+          <iconify-icon icon="solar:arrow-left-linear" class="text-xs"></iconify-icon>
+          All Articles
+        </a>
+        <div class="flex items-center gap-2 mb-6">
+          <span class="text-[10px] font-mono text-teal-400 bg-teal-500/10 border border-teal-500/20 px-2 py-0.5 rounded">
+            {article.data.category}
+          </span>
+          <span class="text-xs text-slate-600">{formatDate(article.data.pubDate)}</span>
         </div>
-        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black text-white leading-tight mb-6">
+        <h1 class="text-4xl md:text-5xl font-normal text-white font-serif leading-tight mb-4">
           {article.data.title}
         </h1>
-        <p class="text-xl text-slate-300 leading-relaxed mb-8">
-          {article.data.description}
-        </p>
-        <div class="flex items-center gap-4 text-sm text-slate-400">
-          <span>PersonalAgents.com</span>
-          <span>·</span>
-          <time datetime={article.data.pubDate.toISOString()}>{formatDate(article.data.pubDate)}</time>
-          {article.data.featured && (
-            <>
-              <span>·</span>
-              <span class="text-[#2DD4BF]">Featured</span>
-            </>
-          )}
-        </div>
+        <p class="text-lg text-slate-400 font-light">{article.data.description}</p>
       </div>
     </section>
 
-    <!-- Article Content -->
-    <section class="py-16 bg-[#F8FAFC]">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid lg:grid-cols-4 gap-12">
-          <!-- Main article -->
-          <div class="lg:col-span-3">
-            <article class="bg-white rounded-3xl p-8 lg:p-12 border border-slate-200 shadow-sm">
-              <div class="prose prose-lg max-w-none
-                prose-headings:text-[#0F172A] prose-headings:font-bold
-                prose-h1:text-4xl prose-h2:text-3xl prose-h3:text-2xl
-                prose-p:text-[#1E293B] prose-p:leading-relaxed
-                prose-a:text-[#2DD4BF] prose-a:no-underline hover:prose-a:underline
-                prose-strong:text-[#0F172A]
-                prose-code:text-[#8B5CF6] prose-code:bg-[#8B5CF6]/8 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-sm
-                prose-pre:bg-[#0F172A] prose-pre:border prose-pre:border-[#2DD4BF]/15
-                prose-blockquote:border-[#2DD4BF] prose-blockquote:text-[#1E293B]
-                prose-table:text-sm
-                prose-th:bg-[#0F172A] prose-th:text-white
-                prose-li:text-[#1E293B]
-                prose-hr:border-slate-200
-              ">
-                <Content />
-              </div>
-            </article>
-          </div>
+    <!-- Article Body -->
+    <section class="py-16">
+      <div class="max-w-3xl mx-auto px-6">
+        <div class="grid lg:grid-cols-[1fr_220px] gap-12">
+          <article class="prose-dark">
+            <Content />
+          </article>
 
           <!-- Sidebar -->
-          <div class="lg:col-span-1">
-            <div class="sticky top-24 space-y-6">
-              <!-- Quick Nav CTA -->
-              <div class="bg-[#0F172A] rounded-2xl p-6 border border-[#2DD4BF]/15">
-                <h3 class="text-white font-bold mb-2">Take the Quiz</h3>
-                <p class="text-slate-400 text-sm mb-4">Find the right agent for your workflow in 4 questions.</p>
-                <a href="/quiz" class="block text-center py-2.5 rounded-xl text-sm font-semibold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all">
-                  Agent Readiness Quiz
+          <aside class="space-y-6">
+            <div class="bg-[#0a0a0c]/90 border border-white/5 rounded-xl p-5 sticky top-24">
+              <h3 class="text-white font-normal text-sm mb-4">Explore More</h3>
+              <div class="space-y-3">
+                <a href="/what-is-an-agent" class="flex items-start gap-2 text-xs text-slate-400 hover:text-teal-400 transition-colors">
+                  <iconify-icon icon="solar:arrow-right-linear" class="text-xs mt-0.5 shrink-0"></iconify-icon>
+                  <span>What Is a Personal AI Agent?</span>
+                </a>
+                <a href="/directory" class="flex items-start gap-2 text-xs text-slate-400 hover:text-teal-400 transition-colors">
+                  <iconify-icon icon="solar:arrow-right-linear" class="text-xs mt-0.5 shrink-0"></iconify-icon>
+                  <span>2026 Agent Directory</span>
+                </a>
+                <a href="/quiz" class="flex items-start gap-2 text-xs text-slate-400 hover:text-teal-400 transition-colors">
+                  <iconify-icon icon="solar:arrow-right-linear" class="text-xs mt-0.5 shrink-0"></iconify-icon>
+                  <span>Agent Readiness Quiz</span>
+                </a>
+                <a href="/use-cases" class="flex items-start gap-2 text-xs text-slate-400 hover:text-teal-400 transition-colors">
+                  <iconify-icon icon="solar:arrow-right-linear" class="text-xs mt-0.5 shrink-0"></iconify-icon>
+                  <span>Use Cases by Persona</span>
                 </a>
               </div>
 
-              <!-- Newsletter -->
-              <div class="bg-gradient-to-br from-[#8B5CF6]/10 to-[#2DD4BF]/10 rounded-2xl p-6 border border-[#8B5CF6]/20">
-                <h3 class="text-[#0F172A] font-bold mb-2">Stay Updated</h3>
-                <p class="text-slate-600 text-sm mb-4">Weekly agent intelligence briefing for 50K+ professionals.</p>
-                <a href="/newsletter" class="block text-center py-2.5 rounded-xl text-sm font-semibold text-white bg-[#8B5CF6] hover:bg-[#8B5CF6]/90 transition-all">
-                  Subscribe Free
-                </a>
-              </div>
-
-              <!-- Directory link -->
-              <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-                <h3 class="text-[#0F172A] font-bold mb-2">2026 Agent Directory</h3>
-                <p class="text-slate-600 text-sm mb-4">Browse and compare all major agent platforms.</p>
-                <a href="/directory" class="block text-center py-2.5 rounded-xl text-sm font-semibold text-[#0F172A] border border-[#0F172A] hover:bg-[#0F172A] hover:text-white transition-all">
-                  View Directory
+              <div class="mt-6 pt-6 border-t border-white/5">
+                <a href="/newsletter" class="block w-full text-center bg-teal-600/80 hover:bg-teal-600 text-white text-xs font-medium py-2.5 rounded-md transition-colors">
+                  Get Weekly Insights →
                 </a>
               </div>
             </div>
-          </div>
+          </aside>
         </div>
       </div>
     </section>
-
-    <!-- Related Articles -->
-    {allArticles.length > 0 && (
-      <section class="py-20 bg-[#0F172A]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 class="text-2xl font-bold text-white mb-8">More Articles</h2>
-          <div class="grid md:grid-cols-3 gap-6">
-            {allArticles.map(a => (
-              <a
-                href={`/articles/${a.slug}`}
-                class="card-glass rounded-2xl p-6 hover:border-[#2DD4BF]/40 transition-all group hover:-translate-y-1"
-              >
-                <span class="text-xs px-2 py-1 rounded-lg bg-[#2DD4BF]/15 text-[#2DD4BF] font-semibold">{a.data.category}</span>
-                <h3 class="text-white font-semibold mt-3 mb-2 text-sm leading-snug group-hover:text-[#2DD4BF] transition-colors">{a.data.title}</h3>
-                <div class="text-slate-500 text-xs">{formatDate(a.data.pubDate)}</div>
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
-    )}
   </main>
 
   <Footer />

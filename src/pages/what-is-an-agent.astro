@@ -5,182 +5,172 @@ import Footer from '../components/Footer.astro';
 ---
 
 <BaseLayout
-  title="What Is a Personal AI Agent? The Definitive 2026 Guide"
-  description="A deep-dive into what personal AI agents are, how they work, and why they represent the most significant shift in personal computing since the smartphone."
+  title="What Is a Personal AI Agent?"
+  description="A comprehensive guide to personal AI agents in 2026. Learn how they differ from chatbots, how they work, and why they're transforming productivity."
 >
   <Header />
 
-  <main class="pt-16">
-    <!-- Hero -->
-    <section class="py-20 bg-hero-gradient relative overflow-hidden">
-      <div class="absolute inset-0 pointer-events-none">
-        <div class="absolute top-1/3 right-1/4 w-80 h-80 bg-[#8B5CF6] rounded-full blur-3xl" style="opacity:0.07;"></div>
-      </div>
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
-        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#8B5CF6]/10 border border-[#8B5CF6]/20 text-[#8B5CF6] text-sm font-medium mb-6">
-          Deep-Dive Guide
-        </div>
-        <h1 class="text-4xl sm:text-5xl font-black text-white leading-tight mb-6">
+  <main class="relative z-10 pt-32">
+    <!-- Page Hero -->
+    <section class="py-24 border-b border-white/5">
+      <div class="max-w-4xl mx-auto px-6">
+        <span class="text-xs font-mono text-teal-400 uppercase tracking-widest block mb-4">Deep Dive Guide</span>
+        <h1 class="text-5xl md:text-6xl font-normal text-white font-serif leading-tight mb-6">
           What Is a Personal AI Agent?
         </h1>
-        <p class="text-xl text-slate-300 leading-relaxed max-w-2xl mx-auto">
-          The definitive 2026 guide to understanding autonomous AI agents — what they are, how they differ from chatbots, and how they're redefining the relationship between humans and software.
+        <p class="text-xl text-slate-400 font-light leading-relaxed max-w-2xl">
+          The complete 2026 guide to autonomous software entities — what they are, how they differ from chatbots, and why they represent the most significant shift in personal computing since the smartphone.
         </p>
       </div>
     </section>
 
-    <!-- Main Content -->
-    <section class="py-20 bg-[#F8FAFC]">
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="prose prose-lg max-w-none">
+    <!-- Content -->
+    <section class="py-24">
+      <div class="max-w-4xl mx-auto px-6">
+        <div class="grid lg:grid-cols-[1fr_280px] gap-16">
 
-          <div class="bg-[#0F172A] rounded-3xl p-8 mb-12 border border-[#2DD4BF]/20">
-            <h2 class="text-white text-2xl font-bold mb-4">The One-Sentence Definition</h2>
-            <p class="text-[#2DD4BF] text-xl font-medium mb-0">
-              A personal AI agent is software that receives a high-level goal from a human, then autonomously plans and executes a series of actions — using tools, accessing data, and interacting with digital services — to complete that goal without constant supervision.
+          <!-- Article Body -->
+          <div class="prose-dark">
+            <h2>The Core Definition</h2>
+            <p>
+              A <strong>Personal AI Agent</strong> is an autonomous software entity designed to perceive its environment, make decisions, and take actions to achieve goals on behalf of an individual. Unlike traditional software that requires explicit commands, an agent operates with <em>agency</em> — the capacity to act independently toward a defined outcome.
+            </p>
+            <p>
+              The distinction from a chatbot is fundamental. A chatbot is a reactive interface: input in, text out. An agent is a proactive operator: give it a goal and it will execute a sequence of actions — searching the web, calling APIs, writing code, sending emails — until that goal is achieved or it needs clarification.
+            </p>
+
+            <h2>The Three Pillars of Agency</h2>
+            <p>Every true personal agent in 2026 is built on three foundational capabilities:</p>
+            <ul>
+              <li><strong>Tool Use:</strong> The ability to call external APIs, run code, browse the web, read and write files, and interact with third-party services.</li>
+              <li><strong>Memory:</strong> Persistent context about your preferences, history, and identity. This is what makes an agent <em>personal</em>.</li>
+              <li><strong>Planning:</strong> The ability to decompose a complex goal into actionable sub-tasks and execute them in the correct sequence, adapting when unexpected results occur.</li>
+            </ul>
+
+            <h2>Agents vs. Chatbots: A Direct Comparison</h2>
+            <div class="overflow-x-auto my-8">
+              <table class="w-full text-sm border-collapse">
+                <thead>
+                  <tr class="border-b border-white/10">
+                    <th class="text-left py-3 px-4 text-white font-normal">Attribute</th>
+                    <th class="text-left py-3 px-4 text-slate-400 font-normal">Chatbot</th>
+                    <th class="text-left py-3 px-4 text-teal-400 font-normal">Personal Agent</th>
+                  </tr>
+                </thead>
+                <tbody class="text-slate-500">
+                  <tr class="border-b border-white/5">
+                    <td class="py-3 px-4 text-slate-300">Primary Action</td>
+                    <td class="py-3 px-4">Generates text</td>
+                    <td class="py-3 px-4 text-teal-300">Executes tasks</td>
+                  </tr>
+                  <tr class="border-b border-white/5">
+                    <td class="py-3 px-4 text-slate-300">Interaction Mode</td>
+                    <td class="py-3 px-4">Reactive (responds)</td>
+                    <td class="py-3 px-4 text-teal-300">Proactive (initiates)</td>
+                  </tr>
+                  <tr class="border-b border-white/5">
+                    <td class="py-3 px-4 text-slate-300">Tool Access</td>
+                    <td class="py-3 px-4">None or limited</td>
+                    <td class="py-3 px-4 text-teal-300">Full API & browser access</td>
+                  </tr>
+                  <tr class="border-b border-white/5">
+                    <td class="py-3 px-4 text-slate-300">Memory</td>
+                    <td class="py-3 px-4">Session only</td>
+                    <td class="py-3 px-4 text-teal-300">Persistent, personalized</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-4 text-slate-300">Autonomy</td>
+                    <td class="py-3 px-4">Zero</td>
+                    <td class="py-3 px-4 text-teal-300">High (with guardrails)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h2>The Agent Architecture Stack</h2>
+            <p>
+              Modern personal agents in 2026 are built on a layered architecture. At the foundation is a <strong>Large Language Model (LLM)</strong> — the reasoning core. Above this sits a <strong>Tool Registry</strong> (the collection of APIs and services the agent can call), a <strong>Memory System</strong> (episodic, semantic, and procedural), and a <strong>Orchestration Layer</strong> that manages multi-step task execution.
+            </p>
+            <p>
+              The critical innovation of 2026 is the <strong>Personal Data Store (PDS)</strong> — an encrypted, locally-managed vault of your preferences, behavioral patterns, and identity context. This is what transforms a generic AI into a genuinely <em>personal</em> agent.
+            </p>
+
+            <h2>Safety and Guardrails</h2>
+            <p>
+              Every reputable 2026 agent platform implements the <strong>Transaction Guardrail Framework (TGF)</strong>. This includes:
+            </p>
+            <ul>
+              <li>Pre-authorized spending limits for financial actions</li>
+              <li>Biometric confirmation for transactions above threshold</li>
+              <li>Read-only vs. write permissions for third-party services</li>
+              <li>Complete audit logs of every action taken</li>
+              <li>Immediate revocation of permissions via a kill-switch</li>
+            </ul>
+
+            <h2>Getting Started in 2026</h2>
+            <p>
+              The agent ecosystem has matured significantly. Consumer-grade agents are now available from major platforms, with privacy-preserving open-source alternatives for the technically inclined. The most important first step is auditing your digital life — identifying the tasks that consume the most cognitive energy and represent the best candidates for delegation.
+            </p>
+            <p>
+              Use our <a href="/quiz">Agent Readiness Quiz</a> to get a personalized assessment of your readiness and a recommended starting stack.
             </p>
           </div>
 
-          <h2 class="text-[#0F172A] text-3xl font-bold mb-6">The Three Pillars of Agency</h2>
-
-          <div class="grid md:grid-cols-3 gap-6 mb-12">
-            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-              <div class="w-10 h-10 rounded-xl bg-[#2DD4BF]/15 flex items-center justify-center mb-4">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#2DD4BF" stroke-width="2"><path d="M10 2L3 7v11h14V7L10 2z"/><path d="M7 18v-7h6v7"/></svg>
-              </div>
-              <h3 class="font-bold text-[#0F172A] text-lg mb-2">Tool Use</h3>
-              <p class="text-slate-600 text-sm">Agents can interact with web browsers, APIs, files, calendars, email, databases, and applications — just like a human assistant would.</p>
-            </div>
-            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-              <div class="w-10 h-10 rounded-xl bg-[#8B5CF6]/15 flex items-center justify-center mb-4">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#8B5CF6" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="M10 6v4l3 3"/></svg>
-              </div>
-              <h3 class="font-bold text-[#0F172A] text-lg mb-2">Planning</h3>
-              <p class="text-slate-600 text-sm">Given a goal, agents decompose it into actionable sub-tasks, sequence them logically, and adapt the plan when obstacles arise.</p>
-            </div>
-            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-              <div class="w-10 h-10 rounded-xl bg-[#2DD4BF]/15 flex items-center justify-center mb-4">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#2DD4BF" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-              </div>
-              <h3 class="font-bold text-[#0F172A] text-lg mb-2">Memory</h3>
-              <p class="text-slate-600 text-sm">Agents maintain persistent context — your preferences, past actions, and ongoing projects — enabling increasingly personalized operation over time.</p>
-            </div>
-          </div>
-
-          <h2 class="text-[#0F172A] text-3xl font-bold mb-6">How Personal Agents Differ from Earlier AI</h2>
-          <p class="text-[#1E293B] leading-relaxed mb-6">
-            The history of AI assistants is a story of expanding capability. Each generation added a new dimension of usefulness, building toward what we have in 2026.
-          </p>
-
-          <div class="overflow-x-auto mb-12">
-            <table class="w-full border-collapse">
-              <thead>
-                <tr class="bg-[#0F172A] text-white">
-                  <th class="text-left p-4 rounded-tl-xl font-semibold">Generation</th>
-                  <th class="text-left p-4 font-semibold">Example</th>
-                  <th class="text-left p-4 font-semibold">Capability</th>
-                  <th class="text-left p-4 rounded-tr-xl font-semibold">Limitation</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr class="border-b border-slate-200 bg-white">
-                  <td class="p-4 font-medium text-[#1E293B]">Rule-Based</td>
-                  <td class="p-4 text-slate-600">Siri (2011)</td>
-                  <td class="p-4 text-slate-600">Predefined commands</td>
-                  <td class="p-4 text-slate-600">Rigid, no understanding</td>
-                </tr>
-                <tr class="border-b border-slate-200 bg-slate-50">
-                  <td class="p-4 font-medium text-[#1E293B]">Language Models</td>
-                  <td class="p-4 text-slate-600">ChatGPT (2022)</td>
-                  <td class="p-4 text-slate-600">Natural conversation</td>
-                  <td class="p-4 text-slate-600">No action, no memory</td>
-                </tr>
-                <tr class="border-b border-slate-200 bg-white">
-                  <td class="p-4 font-medium text-[#1E293B]">Tool-Enhanced</td>
-                  <td class="p-4 text-slate-600">GPT-4 with Plugins (2023)</td>
-                  <td class="p-4 text-slate-600">Limited tool use</td>
-                  <td class="p-4 text-slate-600">Single-turn, no planning</td>
-                </tr>
-                <tr class="bg-[#2DD4BF]/5 border border-[#2DD4BF]/20">
-                  <td class="p-4 font-bold text-[#0F172A]">Personal Agents</td>
-                  <td class="p-4 text-[#0F172A] font-medium">2026 Platforms</td>
-                  <td class="p-4 text-[#0F172A] font-medium">Multi-step autonomous execution</td>
-                  <td class="p-4 text-[#0F172A] font-medium">Requires trust + setup</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <h2 class="text-[#0F172A] text-3xl font-bold mb-6">The Agent Loop: How Agents Think</h2>
-          <p class="text-[#1E293B] leading-relaxed mb-8">
-            Modern agents operate on a continuous loop called the <strong>ReAct pattern</strong> (Reason, Act, Observe):
-          </p>
-
-          <div class="space-y-4 mb-12">
-            <div class="flex gap-4 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-              <div class="w-10 h-10 rounded-full bg-[#2DD4BF] flex items-center justify-center shrink-0 text-[#0F172A] font-bold">R</div>
-              <div>
-                <h4 class="font-bold text-[#0F172A] mb-1">Reason</h4>
-                <p class="text-slate-600 text-sm">The agent analyzes the current state against the goal: "What do I know? What do I need? What should I do next?"</p>
+          <!-- Sidebar -->
+          <div class="space-y-6">
+            <div class="bg-[#0a0a0c]/90 border border-white/5 rounded-xl p-6">
+              <h3 class="text-white font-normal text-sm mb-4">Quick Reference</h3>
+              <div class="space-y-3">
+                <div class="flex items-start gap-2">
+                  <iconify-icon icon="solar:check-circle-linear" class="text-teal-400 text-sm mt-0.5 shrink-0"></iconify-icon>
+                  <span class="text-xs text-slate-400">Operates autonomously toward goals</span>
+                </div>
+                <div class="flex items-start gap-2">
+                  <iconify-icon icon="solar:check-circle-linear" class="text-teal-400 text-sm mt-0.5 shrink-0"></iconify-icon>
+                  <span class="text-xs text-slate-400">Persists memory across sessions</span>
+                </div>
+                <div class="flex items-start gap-2">
+                  <iconify-icon icon="solar:check-circle-linear" class="text-teal-400 text-sm mt-0.5 shrink-0"></iconify-icon>
+                  <span class="text-xs text-slate-400">Uses tools: APIs, browsers, code</span>
+                </div>
+                <div class="flex items-start gap-2">
+                  <iconify-icon icon="solar:check-circle-linear" class="text-teal-400 text-sm mt-0.5 shrink-0"></iconify-icon>
+                  <span class="text-xs text-slate-400">Plans multi-step task sequences</span>
+                </div>
+                <div class="flex items-start gap-2">
+                  <iconify-icon icon="solar:check-circle-linear" class="text-teal-400 text-sm mt-0.5 shrink-0"></iconify-icon>
+                  <span class="text-xs text-slate-400">Protected by transaction guardrails</span>
+                </div>
               </div>
             </div>
-            <div class="flex gap-4 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-              <div class="w-10 h-10 rounded-full bg-[#8B5CF6] flex items-center justify-center shrink-0 text-white font-bold">A</div>
-              <div>
-                <h4 class="font-bold text-[#0F172A] mb-1">Act</h4>
-                <p class="text-slate-600 text-sm">The agent executes a specific tool call — searching the web, reading a file, calling an API, or sending a message.</p>
-              </div>
+
+            <div class="bg-gradient-to-br from-teal-500/5 to-transparent border border-teal-500/20 rounded-xl p-6">
+              <h3 class="text-white font-normal text-sm mb-2">Take the Quiz</h3>
+              <p class="text-xs text-slate-500 mb-4">Find out your Agent Readiness Score and get a personalized recommendation.</p>
+              <a href="/quiz" class="block w-full text-center bg-teal-600 hover:bg-teal-500 text-white text-xs font-medium py-2.5 rounded-md transition-colors">
+                Start Readiness Quiz →
+              </a>
             </div>
-            <div class="flex gap-4 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-              <div class="w-10 h-10 rounded-full bg-[#2DD4BF] flex items-center justify-center shrink-0 text-[#0F172A] font-bold">O</div>
-              <div>
-                <h4 class="font-bold text-[#0F172A] mb-1">Observe</h4>
-                <p class="text-slate-600 text-sm">The agent receives the result of the action and incorporates it into its reasoning for the next step. The loop continues until the goal is achieved.</p>
+
+            <div class="bg-[#0a0a0c]/90 border border-white/5 rounded-xl p-6">
+              <h3 class="text-white font-normal text-sm mb-4">Explore Further</h3>
+              <div class="space-y-2">
+                <a href="/directory" class="flex items-center gap-2 text-xs text-slate-400 hover:text-teal-400 transition-colors">
+                  <iconify-icon icon="solar:arrow-right-linear" class="text-xs"></iconify-icon>
+                  2026 Agent Directory
+                </a>
+                <a href="/use-cases" class="flex items-center gap-2 text-xs text-slate-400 hover:text-teal-400 transition-colors">
+                  <iconify-icon icon="solar:arrow-right-linear" class="text-xs"></iconify-icon>
+                  Agent Use Cases by Persona
+                </a>
+                <a href="/articles" class="flex items-center gap-2 text-xs text-slate-400 hover:text-teal-400 transition-colors">
+                  <iconify-icon icon="solar:arrow-right-linear" class="text-xs"></iconify-icon>
+                  In-Depth Articles
+                </a>
               </div>
             </div>
           </div>
 
-          <h2 class="text-[#0F172A] text-3xl font-bold mb-6">What Personal Agents Can Do in 2026</h2>
-
-          <div class="grid md:grid-cols-2 gap-4 mb-12">
-            {[
-              'Manage your complete email inbox: triage, draft, send, and archive',
-              'Book travel, hotels, and restaurants from natural language requests',
-              'Research any topic and produce structured, cited summaries',
-              'Track tasks across projects and proactively surface blockers',
-              'Monitor prices and automatically purchase when thresholds are met',
-              'Prepare meeting briefs from calendar events and contact history',
-              'Manage subscriptions, cancel services, and negotiate bills',
-              'Generate and edit documents, slides, and spreadsheets',
-              'Monitor your health data and surface actionable recommendations',
-              'Coordinate complex multi-party scheduling across time zones',
-            ].map(capability => (
-              <div class="flex items-start gap-3 bg-white rounded-xl p-4 border border-slate-200">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" class="shrink-0 mt-0.5">
-                  <circle cx="8" cy="8" r="8" fill="#2DD4BF" opacity="0.15"/>
-                  <path d="M4 8l3 3 5-5" stroke="#2DD4BF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span class="text-[#1E293B] text-sm">{capability}</span>
-              </div>
-            ))}
-          </div>
-
-        </div>
-      </div>
-    </section>
-
-    <!-- CTA -->
-    <section class="py-20 bg-[#0F172A]">
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <h2 class="text-3xl font-bold text-white mb-4">Ready to Find Your Agent?</h2>
-        <p class="text-slate-400 text-lg mb-8">Take the quiz to discover which agent platforms are right for your workflow.</p>
-        <div class="flex flex-col sm:flex-row gap-4 justify-center">
-          <a href="/quiz" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all">
-            Take the Agent Readiness Quiz
-          </a>
-          <a href="/directory" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white border border-white/20 hover:bg-white/5 transition-all">
-            Browse the Agent Directory
-          </a>
         </div>
       </div>
     </section>
@@ -188,3 +178,7 @@ import Footer from '../components/Footer.astro';
 
   <Footer />
 </BaseLayout>
+
+<style>
+  table { border-color: rgba(255,255,255,0.1); }
+</style>

@@ -5,180 +5,163 @@ import Footer from '../components/Footer.astro';
 ---
 
 <BaseLayout
-  title="Agent Readiness Quiz — Find Your Perfect AI Agent in 2026"
-  description="Take our 4-question Agent Readiness Quiz to discover your AI agent potential score, persona profile, and personalized tool recommendations."
+  title="Agent Readiness Quiz"
+  description="Take our 5-minute Agent Readiness Quiz to discover your autonomy score and get a personalized AI agent stack recommendation for 2026."
 >
   <Header />
 
-  <main class="pt-16">
-    <section class="min-h-screen bg-hero-gradient py-20 relative overflow-hidden">
-      <div class="absolute inset-0 pointer-events-none">
-        <div class="absolute top-1/4 right-1/4 w-80 h-80 bg-[#8B5CF6] rounded-full blur-3xl" style="opacity:0.07;"></div>
-        <div class="absolute bottom-1/4 left-1/4 w-64 h-64 bg-[#2DD4BF] rounded-full blur-3xl" style="opacity:0.05;"></div>
-      </div>
-
-      <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <!-- Header -->
-        <div class="text-center mb-10">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2DD4BF]/10 border border-[#2DD4BF]/20 text-[#2DD4BF] text-sm font-medium mb-4">
-            2026 Edition
-          </div>
-          <h1 class="text-3xl sm:text-4xl font-black text-white mb-4">Agent Readiness Quiz</h1>
-          <p class="text-slate-300 text-lg">4 questions. 2 minutes. Your personalized AI agent recommendation.</p>
+  <main class="relative z-10 pt-32">
+    <section class="py-24">
+      <div class="max-w-2xl mx-auto px-6">
+        <div class="text-center mb-16">
+          <span class="text-xs font-mono text-teal-400 uppercase tracking-widest block mb-4">Assessment Tool</span>
+          <h1 class="text-4xl md:text-5xl font-normal text-white font-serif mb-6">Agent Readiness Quiz</h1>
+          <p class="text-lg text-slate-400 font-light">
+            Answer 5 questions to receive your personal Agent Readiness Score and a tailored first-stack recommendation.
+          </p>
         </div>
 
         <!-- Quiz Container -->
-        <div id="quiz-container" class="card-glass rounded-3xl overflow-hidden">
+        <div id="quiz-container" class="bg-[#0a0a0c]/90 border border-white/5 rounded-2xl overflow-hidden">
 
-          <!-- Progress bar -->
-          <div class="h-1 bg-white/10">
-            <div id="progress-bar" class="h-full bg-gradient-to-r from-[#2DD4BF] to-[#8B5CF6] transition-all duration-500" style="width: 0%"></div>
-          </div>
-
-          <div class="p-8">
-            <!-- Step indicator -->
-            <div class="flex items-center gap-2 mb-8">
-              <span id="step-label" class="text-[#2DD4BF] text-sm font-medium">Question 1 of 4</span>
-            </div>
-
-            <!-- Question 1 -->
-            <div id="q1" class="question-step">
-              <h2 class="text-white text-xl font-bold mb-2">How much of your day is spent on repetitive digital tasks?</h2>
-              <p class="text-slate-400 text-sm mb-6">Email, scheduling, data entry, research, admin...</p>
-              <div class="space-y-3">
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="low">
-                  <span class="font-semibold text-white">0 – 20%</span>
-                  <span class="block text-sm mt-0.5">Mostly creative or strategic work</span>
-                </button>
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="medium">
-                  <span class="font-semibold text-white">20 – 50%</span>
-                  <span class="block text-sm mt-0.5">Mix of repetitive and creative work</span>
-                </button>
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="high">
-                  <span class="font-semibold text-white">50%+</span>
-                  <span class="block text-sm mt-0.5">Mostly repetitive tasks and admin</span>
-                </button>
+          <!-- Step 1 -->
+          <div id="step-1" class="quiz-step p-8">
+            <div class="flex items-center justify-between mb-8">
+              <span class="text-xs font-mono text-slate-500">Question 1 of 5</span>
+              <div class="flex gap-1">
+                {[1,2,3,4,5].map(i => (
+                  <div class={`w-8 h-1 rounded-full ${i === 1 ? 'bg-teal-500' : 'bg-white/10'}`}></div>
+                ))}
               </div>
             </div>
-
-            <!-- Question 2 -->
-            <div id="q2" class="question-step hidden">
-              <h2 class="text-white text-xl font-bold mb-2">Which ecosystem do you primarily live in?</h2>
-              <p class="text-slate-400 text-sm mb-6">This determines which agent integrations work best for you.</p>
-              <div class="space-y-3">
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="apple">
-                  <span class="font-semibold text-white">Apple / iCloud</span>
-                  <span class="block text-sm mt-0.5">iPhone, Mac, iCloud Drive</span>
+            <h2 class="text-white font-normal text-xl mb-6">How many hours per week do you spend on repetitive digital tasks (email, scheduling, research)?</h2>
+            <div class="space-y-3">
+              {["Less than 2 hours", "2–5 hours", "5–10 hours", "More than 10 hours"].map((opt, i) => (
+                <button
+                  class="quiz-option w-full text-left px-6 py-4 rounded-xl border border-white/10 text-slate-400 hover:border-teal-500/30 hover:text-white hover:bg-teal-500/5 transition-all text-sm"
+                  data-step="1"
+                  data-score={i}
+                >
+                  {opt}
                 </button>
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="google">
-                  <span class="font-semibold text-white">Google / Workspace</span>
-                  <span class="block text-sm mt-0.5">Gmail, Calendar, Drive, Android</span>
-                </button>
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="microsoft">
-                  <span class="font-semibold text-white">Microsoft / 365</span>
-                  <span class="block text-sm mt-0.5">Outlook, Teams, OneDrive, Windows</span>
-                </button>
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="open">
-                  <span class="font-semibold text-white">Open Source / Self-Hosted</span>
-                  <span class="block text-sm mt-0.5">Linux, Nextcloud, custom tools</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Question 3: Privacy Slider -->
-            <div id="q3" class="question-step hidden">
-              <h2 class="text-white text-xl font-bold mb-2">How do you approach AI and data privacy?</h2>
-              <p class="text-slate-400 text-sm mb-6">There's no right answer — this shapes your architecture recommendations.</p>
-              <div class="mb-6">
-                <div class="flex justify-between text-sm mb-3">
-                  <span class="text-[#2DD4BF] font-medium">Privacy-First</span>
-                  <span class="text-[#8B5CF6] font-medium">Performance-First</span>
-                </div>
-                <input
-                  type="range"
-                  id="privacy-slider"
-                  min="0"
-                  max="100"
-                  value="50"
-                  class="w-full h-2 rounded-full appearance-none cursor-pointer accent-[#2DD4BF]"
-                  style="background: linear-gradient(to right, #2DD4BF 0%, #8B5CF6 100%);"
-                />
-                <div class="flex justify-between text-xs text-slate-500 mt-2">
-                  <span>Local-first processing</span>
-                  <span>Cloud-native, max capability</span>
-                </div>
-              </div>
-              <p id="privacy-description" class="text-slate-300 text-sm p-4 rounded-xl bg-white/5 border border-white/10">
-                Balanced approach — you want capable agents but with reasonable data controls and transparency.
-              </p>
-              <button id="privacy-next" class="mt-6 w-full p-4 rounded-2xl font-semibold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all">
-                Continue
-              </button>
-            </div>
-
-            <!-- Question 4 -->
-            <div id="q4" class="question-step hidden">
-              <h2 class="text-white text-xl font-bold mb-2">What is your primary goal for an AI agent?</h2>
-              <p class="text-slate-400 text-sm mb-6">This determines which agent capabilities to prioritize.</p>
-              <div class="space-y-3">
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="time">
-                  <span class="font-semibold text-white">Time Saving</span>
-                  <span class="block text-sm mt-0.5">Eliminate repetitive tasks, reclaim hours</span>
-                </button>
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="creative">
-                  <span class="font-semibold text-white">Creative Flow</span>
-                  <span class="block text-sm mt-0.5">Generate, ideate, and produce content faster</span>
-                </button>
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="financial">
-                  <span class="font-semibold text-white">Financial Management</span>
-                  <span class="block text-sm mt-0.5">Track spending, find savings, optimize finances</span>
-                </button>
-                <button class="quiz-option w-full text-left p-4 rounded-2xl border border-white/15 text-slate-300 hover:border-[#2DD4BF]/50 hover:bg-white/5 transition-all" data-value="health">
-                  <span class="font-semibold text-white">Health & Wellness</span>
-                  <span class="block text-sm mt-0.5">Track habits, optimize routines, reduce friction</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Calculating -->
-            <div id="q-calculating" class="question-step hidden text-center py-8">
-              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#2DD4BF] to-[#8B5CF6] mx-auto mb-6 flex items-center justify-center">
-                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" class="animate-spin"><circle cx="16" cy="16" r="12" stroke="white" stroke-width="2" stroke-dasharray="60" stroke-dashoffset="20" opacity="0.5"/><path d="M16 4v4M16 24v4M4 16h4M24 16h4" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
-              </div>
-              <p class="text-white font-bold text-xl mb-2">Calculating your Agent Score...</p>
-              <p class="text-slate-400 text-sm">Matching your profile to 2026 agent platforms</p>
-            </div>
-
-            <!-- Result -->
-            <div id="q-result" class="question-step hidden">
-              <div class="text-center mb-8">
-                <div class="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-[#2DD4BF] to-[#8B5CF6] mb-2" id="result-score">85%</div>
-                <div class="text-white text-xl font-bold mb-1" id="result-persona">Agent Native</div>
-                <div class="text-slate-400 text-sm" id="result-subtitle">You're ready for full agent deployment</div>
-              </div>
-
-              <div class="bg-white/5 rounded-2xl p-6 border border-white/10 mb-6">
-                <h3 class="text-white font-semibold mb-3">Your Recommended Agent Stack</h3>
-                <div class="space-y-2" id="result-recommendations"></div>
-              </div>
-
-              <div class="bg-[#2DD4BF]/10 border border-[#2DD4BF]/20 rounded-2xl p-4 mb-6">
-                <p class="text-[#2DD4BF] text-sm font-medium" id="result-insight"></p>
-              </div>
-
-              <div class="flex flex-col gap-3">
-                <a href="/newsletter" class="w-full text-center p-4 rounded-2xl font-semibold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all">
-                  Download the Full Agent Setup Guide
-                </a>
-                <a href="/directory" class="w-full text-center p-4 rounded-2xl font-semibold text-white border border-white/20 hover:bg-white/5 transition-all">
-                  Browse the Full Agent Directory
-                </a>
-                <button id="retake-btn" class="w-full text-center p-3 text-slate-400 hover:text-white transition-colors text-sm">
-                  Retake Quiz
-                </button>
-              </div>
+              ))}
             </div>
           </div>
+
+          <!-- Step 2 -->
+          <div id="step-2" class="quiz-step hidden p-8">
+            <div class="flex items-center justify-between mb-8">
+              <span class="text-xs font-mono text-slate-500">Question 2 of 5</span>
+              <div class="flex gap-1">
+                {[1,2,3,4,5].map(i => (
+                  <div class={`w-8 h-1 rounded-full ${i <= 2 ? 'bg-teal-500' : 'bg-white/10'}`}></div>
+                ))}
+              </div>
+            </div>
+            <h2 class="text-white font-normal text-xl mb-6">How comfortable are you with granting an AI access to your calendar and email?</h2>
+            <div class="space-y-3">
+              {["Not comfortable at all", "Comfortable with read-only access", "Comfortable with limited actions", "Fully comfortable with guardrails"].map((opt, i) => (
+                <button
+                  class="quiz-option w-full text-left px-6 py-4 rounded-xl border border-white/10 text-slate-400 hover:border-teal-500/30 hover:text-white hover:bg-teal-500/5 transition-all text-sm"
+                  data-step="2"
+                  data-score={i}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div id="step-3" class="quiz-step hidden p-8">
+            <div class="flex items-center justify-between mb-8">
+              <span class="text-xs font-mono text-slate-500">Question 3 of 5</span>
+              <div class="flex gap-1">
+                {[1,2,3,4,5].map(i => (
+                  <div class={`w-8 h-1 rounded-full ${i <= 3 ? 'bg-teal-500' : 'bg-white/10'}`}></div>
+                ))}
+              </div>
+            </div>
+            <h2 class="text-white font-normal text-xl mb-6">What's your primary professional role?</h2>
+            <div class="space-y-3">
+              {["Knowledge Worker / Executive", "Software Engineer / Technical", "Creative / Content Professional", "Other / Exploring"].map((opt, i) => (
+                <button
+                  class="quiz-option w-full text-left px-6 py-4 rounded-xl border border-white/10 text-slate-400 hover:border-teal-500/30 hover:text-white hover:bg-teal-500/5 transition-all text-sm"
+                  data-step="3"
+                  data-score={i}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <!-- Step 4 -->
+          <div id="step-4" class="quiz-step hidden p-8">
+            <div class="flex items-center justify-between mb-8">
+              <span class="text-xs font-mono text-slate-500">Question 4 of 5</span>
+              <div class="flex gap-1">
+                {[1,2,3,4,5].map(i => (
+                  <div class={`w-8 h-1 rounded-full ${i <= 4 ? 'bg-teal-500' : 'bg-white/10'}`}></div>
+                ))}
+              </div>
+            </div>
+            <h2 class="text-white font-normal text-xl mb-6">How important is data privacy to you when using AI tools?</h2>
+            <div class="space-y-3">
+              {["Not a concern", "Somewhat important", "Very important", "Critical — I prefer local/self-hosted"].map((opt, i) => (
+                <button
+                  class="quiz-option w-full text-left px-6 py-4 rounded-xl border border-white/10 text-slate-400 hover:border-teal-500/30 hover:text-white hover:bg-teal-500/5 transition-all text-sm"
+                  data-step="4"
+                  data-score={i}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <!-- Step 5 -->
+          <div id="step-5" class="quiz-step hidden p-8">
+            <div class="flex items-center justify-between mb-8">
+              <span class="text-xs font-mono text-slate-500">Question 5 of 5</span>
+              <div class="flex gap-1">
+                {[1,2,3,4,5].map(i => (
+                  <div class="w-8 h-1 rounded-full bg-teal-500"></div>
+                ))}
+              </div>
+            </div>
+            <h2 class="text-white font-normal text-xl mb-6">What's your biggest challenge when using current AI tools?</h2>
+            <div class="space-y-3">
+              {["They can't take real actions", "They forget context between sessions", "Privacy and data concerns", "Too complex to set up"].map((opt, i) => (
+                <button
+                  class="quiz-option w-full text-left px-6 py-4 rounded-xl border border-white/10 text-slate-400 hover:border-teal-500/30 hover:text-white hover:bg-teal-500/5 transition-all text-sm"
+                  data-step="5"
+                  data-score={i}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <!-- Result -->
+          <div id="quiz-result" class="hidden p-8 text-center">
+            <div class="w-24 h-24 rounded-full bg-teal-500/10 border border-teal-500/20 flex items-center justify-center mx-auto mb-6">
+              <span id="score-display" class="text-3xl font-mono text-teal-400 font-normal">—</span>
+            </div>
+            <h2 class="text-white font-normal text-2xl font-serif mb-2">Your Agent Readiness Score</h2>
+            <p id="score-label" class="text-teal-400 text-lg mb-6">Calculating...</p>
+            <p id="score-desc" class="text-slate-400 text-sm leading-relaxed max-w-md mx-auto mb-8"></p>
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+              <a href="/newsletter" class="px-6 py-3 bg-teal-600 hover:bg-teal-500 text-white text-sm font-medium rounded-md transition-colors">
+                Get Full Report →
+              </a>
+              <a href="/directory" class="px-6 py-3 border border-white/10 text-slate-400 hover:text-white hover:border-white/20 text-sm rounded-md transition-colors">
+                Explore Agent Directory
+              </a>
+            </div>
+          </div>
+
         </div>
       </div>
     </section>
@@ -187,193 +170,54 @@ import Footer from '../components/Footer.astro';
   <Footer />
 </BaseLayout>
 
-<script>
-  interface Answers {
-    q1?: string;
-    q2?: string;
-    q3?: number;
-    q4?: string;
-  }
-
-  const answers: Answers = {};
+<script is:inline>
+  let totalScore = 0;
   let currentStep = 1;
 
-  const steps = ['q1', 'q2', 'q3', 'q4', 'q-calculating', 'q-result'];
-  const progressBar = document.getElementById('progress-bar') as HTMLElement;
-  const stepLabel = document.getElementById('step-label') as HTMLElement;
-
-  function showStep(id: string) {
-    steps.forEach(s => {
-      const el = document.getElementById(s);
-      if (el) el.classList.add('hidden');
-    });
-    const el = document.getElementById(id);
-    if (el) el.classList.remove('hidden');
-  }
-
-  function updateProgress(step: number) {
-    const pct = (step / 4) * 100;
-    progressBar.style.width = `${pct}%`;
-    if (step <= 4) {
-      stepLabel.textContent = `Question ${step} of 4`;
-    } else {
-      stepLabel.textContent = 'Your Results';
-    }
-  }
-
-  // Q1, Q2, Q4: option buttons
-  document.querySelectorAll('#q1 .quiz-option').forEach(btn => {
+  document.querySelectorAll('.quiz-option').forEach(btn => {
     btn.addEventListener('click', () => {
-      answers.q1 = (btn as HTMLElement).dataset.value;
-      currentStep = 2;
-      updateProgress(2);
-      showStep('q2');
+      const step = parseInt(btn.dataset.step);
+      const score = parseInt(btn.dataset.score);
+      totalScore += score;
+
+      // Highlight selected
+      btn.closest('.quiz-step').querySelectorAll('.quiz-option').forEach(b => {
+        b.classList.remove('border-teal-500/50', 'bg-teal-500/10', 'text-white');
+      });
+      btn.classList.add('border-teal-500/50', 'bg-teal-500/10', 'text-white');
+
+      // Move to next step after short delay
+      setTimeout(() => {
+        document.getElementById('step-' + step).classList.add('hidden');
+        currentStep++;
+        if (currentStep <= 5) {
+          document.getElementById('step-' + currentStep).classList.remove('hidden');
+        } else {
+          showResult(totalScore);
+        }
+      }, 300);
     });
   });
 
-  document.querySelectorAll('#q2 .quiz-option').forEach(btn => {
-    btn.addEventListener('click', () => {
-      answers.q2 = (btn as HTMLElement).dataset.value;
-      currentStep = 3;
-      updateProgress(3);
-      showStep('q3');
-    });
-  });
+  function showResult(score) {
+    document.getElementById('quiz-result').classList.remove('hidden');
+    const maxScore = 15;
+    const pct = Math.round((score / maxScore) * 100);
+    document.getElementById('score-display').textContent = pct + '%';
 
-  // Q3: slider
-  const slider = document.getElementById('privacy-slider') as HTMLInputElement;
-  const privacyDesc = document.getElementById('privacy-description') as HTMLElement;
-  const descriptions = [
-    'Strong privacy preference — you want local-first agents with minimal cloud dependency.',
-    'Balanced approach — capable agents with reasonable data controls and transparency.',
-    'Performance-first — you want maximum capability and accept cloud processing trade-offs.',
-  ];
-
-  slider.addEventListener('input', () => {
-    const val = parseInt(slider.value);
-    if (val < 35) privacyDesc.textContent = descriptions[0];
-    else if (val < 65) privacyDesc.textContent = descriptions[1];
-    else privacyDesc.textContent = descriptions[2];
-  });
-
-  document.getElementById('privacy-next')?.addEventListener('click', () => {
-    answers.q3 = parseInt(slider.value);
-    currentStep = 4;
-    updateProgress(4);
-    showStep('q4');
-  });
-
-  document.querySelectorAll('#q4 .quiz-option').forEach(btn => {
-    btn.addEventListener('click', () => {
-      answers.q4 = (btn as HTMLElement).dataset.value;
-      showStep('q-calculating');
-      setTimeout(() => calculateResult(), 2000);
-    });
-  });
-
-  function calculateResult() {
-    // Scoring logic
-    let score = 60;
-    if (answers.q1 === 'high') score += 20;
-    else if (answers.q1 === 'medium') score += 12;
-    else score += 5;
-
-    if (answers.q4 === 'time') score += 10;
-    else if (answers.q4 === 'creative') score += 8;
-    else score += 6;
-
-    score = Math.min(score, 98);
-
-    let persona = '';
-    let subtitle = '';
-    let insight = '';
-
-    if (score >= 90) {
-      persona = 'The Power Delegator';
-      subtitle = 'You\'re built for full agent autonomy';
-      insight = 'Your workflow is ideal for a multi-agent stack. Start with a general-purpose agent as your "chief of staff" and layer in 2-3 specialist agents for your highest-volume tasks.';
-    } else if (score >= 75) {
-      persona = 'Agent Native';
-      subtitle = 'Ready for high-impact agent deployment';
-      insight = 'You have significant automation potential. Begin with email + calendar agents for immediate wins, then expand to research and creative agents within 30 days.';
-    } else if (score >= 60) {
-      persona = 'Emerging Automator';
-      subtitle = 'Strong foundation for agent adoption';
-      insight = 'Start with a single high-capability general agent (Claude or Gemini) before adding specialists. Focus on tasks you repeat daily for the fastest ROI.';
+    let label, desc;
+    if (pct >= 70) {
+      label = 'High Readiness';
+      desc = 'You are primed for a full agentic stack. Your workflow patterns and comfort level make you an ideal candidate for a general-purpose personal agent. We recommend starting with Claude or GPT-5 Operator with full calendar and email integration.';
+    } else if (pct >= 40) {
+      label = 'Moderate Readiness';
+      desc = 'You have clear use cases for agent delegation and reasonable privacy comfort. Start with a scoped deployment — a research agent or email triage tool — before expanding to full autonomy. Lindy or Notion AI Agent would be ideal starting points.';
     } else {
-      persona = 'Agent Explorer';
-      subtitle = 'Great time to start your agent journey';
-      insight = 'Begin with a low-commitment pilot: try a research agent for one week. The learning curve is shorter than you think, and the efficiency gains compound quickly.';
+      label = 'Emerging Readiness';
+      desc = 'You are in the exploration phase, which is completely valid. Begin with low-stakes tasks like research synthesis or document summarization to build trust in autonomous systems before granting broader access.';
     }
 
-    const recommendations = getRecommendations();
-
-    const scoreEl = document.getElementById('result-score');
-    const personaEl = document.getElementById('result-persona');
-    const subtitleEl = document.getElementById('result-subtitle');
-    const insightEl = document.getElementById('result-insight');
-    const recsEl = document.getElementById('result-recommendations');
-
-    if (scoreEl) scoreEl.textContent = `${score}%`;
-    if (personaEl) personaEl.textContent = persona;
-    if (subtitleEl) subtitleEl.textContent = subtitle;
-    if (insightEl) insightEl.textContent = insight;
-
-    if (recsEl) {
-      recsEl.innerHTML = recommendations.map(r => `
-        <div class="flex items-center justify-between py-2 border-b border-white/8 last:border-0">
-          <div>
-            <div class="text-white text-sm font-medium">${r.name}</div>
-            <div class="text-slate-400 text-xs">${r.reason}</div>
-          </div>
-          <span class="text-xs px-2 py-1 rounded-lg bg-[#2DD4BF]/10 text-[#2DD4BF] shrink-0 ml-3">${r.type}</span>
-        </div>
-      `).join('');
-    }
-
-    updateProgress(5);
-    stepLabel.textContent = 'Your Results';
-    showStep('q-result');
+    document.getElementById('score-label').textContent = label;
+    document.getElementById('score-desc').textContent = desc;
   }
-
-  function getRecommendations() {
-    const recs: Array<{name: string; reason: string; type: string}> = [];
-
-    if (answers.q2 === 'apple') {
-      recs.push({ name: 'Apple Intelligence Max', reason: 'Native iOS/macOS integration with on-device privacy', type: 'Primary' });
-      recs.push({ name: 'Claude for Individuals', reason: 'Best reasoning for complex multi-step tasks', type: 'Reasoning' });
-    } else if (answers.q2 === 'google') {
-      recs.push({ name: 'Gemini Ultra Agent', reason: 'Unmatched Google Workspace integration', type: 'Primary' });
-      recs.push({ name: 'Perplexity Pro Agent', reason: 'Superior research and web synthesis', type: 'Research' });
-    } else if (answers.q2 === 'microsoft') {
-      recs.push({ name: 'Microsoft Copilot Pro', reason: 'Native Microsoft 365 agent integration', type: 'Primary' });
-      recs.push({ name: 'Claude for Individuals', reason: 'Superior reasoning for complex tasks', type: 'Reasoning' });
-    } else {
-      recs.push({ name: 'Auto-GPT Next', reason: 'Fully self-hosted with maximum customization', type: 'Primary' });
-      recs.push({ name: 'Ollama + Llama 4', reason: 'Local LLM for privacy-preserving tasks', type: 'Local AI' });
-    }
-
-    if (answers.q4 === 'creative') {
-      recs.push({ name: 'Claude for Individuals', reason: 'Superior creative writing and ideation', type: 'Creative' });
-    } else if (answers.q4 === 'time') {
-      recs.push({ name: 'Reclaim AI', reason: 'Intelligent calendar and time management', type: 'Productivity' });
-    } else if (answers.q4 === 'financial') {
-      recs.push({ name: 'Monarch Money AI', reason: 'AI-powered financial tracking and insights', type: 'Finance' });
-    }
-
-    return recs.slice(0, 3);
-  }
-
-  document.getElementById('retake-btn')?.addEventListener('click', () => {
-    Object.keys(answers).forEach(k => delete (answers as Record<string, unknown>)[k]);
-    currentStep = 1;
-    slider.value = '50';
-    privacyDesc.textContent = descriptions[1];
-    updateProgress(1);
-    showStep('q1');
-  });
-
-  // Initialize
-  updateProgress(1);
-  showStep('q1');
 </script>

@@ -5,311 +5,445 @@ import Footer from '../components/Footer.astro';
 ---
 
 <BaseLayout
-  title="Beyond the Chatbot: The Era of Personal AI Agents"
-  description="In 2026, we are moving from asking AI to assigning AI. Discover how personal agents are transforming into autonomous partners that manage your life, work, and privacy."
+  title="PersonalAgents.com | The Era of Personal AI Agents"
+  description="PersonalAgents.com - The premier authority on Personal AI Agents. Discover how autonomous software entities are transforming life and work in 2026."
 >
   <Header />
 
-  <main>
-    <!-- Hero Section -->
-    <section class="min-h-screen bg-hero-gradient relative overflow-hidden flex items-center pt-16">
-      <div class="absolute inset-0 overflow-hidden pointer-events-none">
-        <div class="absolute top-1/4 right-1/4 w-96 h-96 bg-[#2DD4BF] rounded-full opacity-5 blur-3xl"></div>
-        <div class="absolute bottom-1/4 left-1/3 w-80 h-80 bg-[#8B5CF6] rounded-full blur-3xl" style="opacity:0.08;"></div>
+  <!-- Hero -->
+  <main id="home" class="min-h-screen flex flex-col overflow-hidden w-full z-10 pt-40 pb-20 relative items-center">
+
+    <!-- Hero Text -->
+    <div class="text-center max-w-5xl z-20 mx-auto px-6 relative">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-500/20 bg-teal-500/5 text-[11px] font-normal mb-8 shadow-[0_0_20px_rgba(20,184,166,0.1)] text-teal-300">
+        <span class="relative flex h-2 w-2">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 bg-teal-400"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-teal-500"></span>
+        </span>
+        <span>The Authority on Autonomous Systems</span>
       </div>
 
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-32 relative z-10">
-        <div class="grid lg:grid-cols-2 gap-16 items-center">
-          <!-- Left: Text -->
-          <div>
-            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2DD4BF]/10 border border-[#2DD4BF]/20 text-[#2DD4BF] text-sm font-medium mb-6">
-              <span class="w-2 h-2 rounded-full bg-[#2DD4BF] animate-pulse"></span>
-              2026 Edition — Updated Monthly
-            </div>
-            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black text-white leading-tight tracking-tight mb-6">
-              Beyond the Chatbot:<br />
-              <span class="text-gradient">The Era of Personal AI Agents</span>
-            </h1>
-            <p class="text-lg text-slate-300 leading-relaxed mb-8 max-w-lg">
-              In 2026, we are moving from &ldquo;asking AI&rdquo; to &ldquo;assigning AI.&rdquo; Discover how personal agents are transforming from digital assistants into autonomous partners that manage your life, work, and privacy.
-            </p>
-            <div class="flex flex-col sm:flex-row gap-4">
-              <a
-                href="/quiz"
-                class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all shadow-lg text-base"
-                style="box-shadow: 0 8px 25px rgba(45,212,191,0.25);"
-              >
-                Get the Agent Readiness Report
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M1 8h14M8 1l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </a>
-              <a
-                href="/directory"
-                class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white border border-white/20 hover:bg-white/5 transition-all text-base"
-              >
-                Explore the 2026 Agent Directory
-              </a>
-            </div>
-            <div class="flex items-center gap-6 mt-10 pt-8 border-t border-white/10">
-              <div class="text-center">
-                <div class="text-2xl font-bold text-white">50K+</div>
-                <div class="text-slate-400 text-sm">Subscribers</div>
-              </div>
-              <div class="w-px h-10 bg-white/10"></div>
-              <div class="text-center">
-                <div class="text-2xl font-bold text-white">200+</div>
-                <div class="text-slate-400 text-sm">Agents Reviewed</div>
-              </div>
-              <div class="w-px h-10 bg-white/10"></div>
-              <div class="text-center">
-                <div class="text-2xl font-bold text-white">2026</div>
-                <div class="text-slate-400 text-sm">Always Current</div>
-              </div>
-            </div>
-          </div>
+      <h1 class="text-5xl md:text-7xl lg:text-8xl leading-[0.95] font-normal text-white tracking-tight font-serif mb-8">
+        Beyond the Chatbot:<br>
+        <span class="bg-clip-text text-transparent font-serif bg-gradient-to-r from-teal-300 via-blue-300 to-teal-300">The Era of Personal AI Agents.</span>
+      </h1>
 
-          <!-- Right: Abstract visual -->
-          <div class="relative hidden lg:block">
-            <div class="relative w-full aspect-square max-w-lg mx-auto">
-              <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-2xl bg-gradient-to-br from-[#2DD4BF] to-[#8B5CF6] flex items-center justify-center z-20" style="box-shadow: 0 20px 60px rgba(45,212,191,0.3);">
-                <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-                  <circle cx="20" cy="20" r="8" fill="white"/>
-                  <circle cx="6" cy="20" r="4" fill="white" opacity="0.7"/>
-                  <circle cx="34" cy="20" r="4" fill="white" opacity="0.7"/>
-                  <circle cx="20" cy="6" r="4" fill="white" opacity="0.7"/>
-                  <circle cx="20" cy="34" r="4" fill="white" opacity="0.7"/>
-                </svg>
-              </div>
-              <div class="absolute inset-8 border border-[#2DD4BF]/20 rounded-full" style="animation: spin 20s linear infinite;"></div>
-              <div class="absolute inset-16 border border-[#8B5CF6]/15 rounded-full" style="animation: spin 30s linear infinite reverse;"></div>
-              <div class="absolute top-8 left-1/2 -translate-x-1/2 card-glass p-3 w-28 text-center">
-                <div class="text-[#2DD4BF] text-xs font-semibold">Calendar AI</div>
-                <div class="text-slate-400 text-xs mt-0.5">Scheduling</div>
-              </div>
-              <div class="absolute bottom-8 left-1/2 -translate-x-1/2 card-glass p-3 w-28 text-center">
-                <div class="text-[#8B5CF6] text-xs font-semibold">Finance AI</div>
-                <div class="text-slate-400 text-xs mt-0.5">Transactions</div>
-              </div>
-              <div class="absolute left-4 top-1/2 -translate-y-1/2 card-glass p-3 w-24 text-center">
-                <div class="text-[#2DD4BF] text-xs font-semibold">Email AI</div>
-                <div class="text-slate-400 text-xs mt-0.5">Comms</div>
-              </div>
-              <div class="absolute right-4 top-1/2 -translate-y-1/2 card-glass p-3 w-24 text-center">
-                <div class="text-[#8B5CF6] text-xs font-semibold">Research AI</div>
-                <div class="text-slate-400 text-xs mt-0.5">Intelligence</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+      <p class="text-base md:text-lg leading-relaxed max-w-3xl mx-auto mb-10 font-light text-slate-400">
+        In 2026, we are moving from 'asking AI' to 'assigning AI.' Discover how personal agents are transforming from digital assistants into <span class="text-white font-normal">autonomous partners</span> that manage your life, work, and privacy.
+      </p>
 
-    <!-- What It Is -->
-    <section class="py-24 bg-[#F8FAFC]">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="max-w-3xl mx-auto text-center mb-16">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#8B5CF6]/10 text-[#8B5CF6] text-sm font-medium mb-4">
-            What Is a Personal AI Agent?
-          </div>
-          <h2 class="text-3xl sm:text-4xl font-bold text-[#0F172A] mb-4">
-            The Connective Tissue Between Intention and Digital Action
-          </h2>
-          <p class="text-lg text-[#1E293B] leading-relaxed">
-            Personal AI Agents are autonomous software entities designed to act on behalf of an individual. Unlike chatbots that simply provide text responses, agents possess <strong>"agency"</strong> — the ability to use tools, navigate websites, manage schedules, and complete multi-step tasks without constant human prompting.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- How It Works -->
-    <section class="py-24 bg-[#0F172A]">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-white mb-4">How It Works</h2>
-          <p class="text-slate-400 text-lg max-w-2xl mx-auto">From a single high-level goal to a completed task — four steps that change how you work.</p>
-        </div>
-        <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div class="card-glass p-6">
-            <div class="text-4xl font-black mb-4" style="color: #2DD4BF; opacity: 0.4;">01</div>
-            <h3 class="text-white font-bold text-lg mb-3">Delegation</h3>
-            <p class="text-slate-400 text-sm leading-relaxed">You provide a high-level goal. "Plan my trip to Tokyo" or "Find and buy a 5-star rated ergonomic chair under $400."</p>
-          </div>
-          <div class="card-glass p-6">
-            <div class="text-4xl font-black mb-4" style="color: #8B5CF6; opacity: 0.4;">02</div>
-            <h3 class="text-white font-bold text-lg mb-3">Reasoning & Planning</h3>
-            <p class="text-slate-400 text-sm leading-relaxed">The agent breaks the goal into sub-tasks, identifying necessary tools, APIs, and web resources to complete each step.</p>
-          </div>
-          <div class="card-glass p-6">
-            <div class="text-4xl font-black mb-4" style="color: #2DD4BF; opacity: 0.4;">03</div>
-            <h3 class="text-white font-bold text-lg mb-3">Autonomous Execution</h3>
-            <p class="text-slate-400 text-sm leading-relaxed">The agent interacts with third-party services — booking flights, checking reviews, negotiating prices — operating in the background.</p>
-          </div>
-          <div class="card-glass p-6">
-            <div class="text-4xl font-black mb-4" style="color: #8B5CF6; opacity: 0.4;">04</div>
-            <h3 class="text-white font-bold text-lg mb-3">Verification & Handoff</h3>
-            <p class="text-slate-400 text-sm leading-relaxed">The agent presents the completed result or requests final authorization, learning your preferences for next time.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Benefits Bento Grid -->
-    <section class="py-24 bg-[#F8FAFC]">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-[#0F172A] mb-4">Key Benefits</h2>
-          <p class="text-[#1E293B] text-lg max-w-2xl mx-auto">The advantages that personal AI agents deliver when configured and trusted properly.</p>
+      <div class="flex flex-col md:flex-row items-center justify-center gap-5">
+        <!-- Primary Action -->
+        <div class="btn-glow-border group cursor-pointer w-full md:w-auto">
+          <a href="/newsletter" class="relative z-10 w-full md:w-auto block px-8 py-3.5 bg-[#0a0a0c] text-sm font-medium rounded-[5px] transition-all hover:bg-[#121215] active:bg-[#16161a] text-white">
+            <span class="btn-content-slide">
+              <span class="btn-text-original">Get the Agent Readiness Report</span>
+              <span class="btn-text-hover text-teal-300">Access Now</span>
+            </span>
+          </a>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <!-- Large card -->
-          <div class="lg:col-span-2 bg-gradient-to-br from-[#0F172A] to-[#1E293B] rounded-3xl p-8 border border-[#2DD4BF]/20">
-            <div class="w-12 h-12 rounded-2xl bg-[#2DD4BF]/15 flex items-center justify-center mb-6">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-            </div>
-            <h3 class="text-white text-2xl font-bold mb-3">Zero-Cognitive Load</h3>
-            <p class="text-slate-300 leading-relaxed">Offload the "digital chores" of research, scheduling, and admin to an agent that never tires. Free your mental energy for the work that genuinely requires human judgment and creativity.</p>
-          </div>
-
-          <!-- Small card -->
-          <div class="bg-gradient-to-br from-[#8B5CF6]/15 to-[#8B5CF6]/5 rounded-3xl p-8 border border-[#8B5CF6]/20">
-            <div class="w-12 h-12 rounded-2xl bg-[#8B5CF6]/20 flex items-center justify-center mb-6">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8B5CF6" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
-            </div>
-            <h3 class="text-[#1E293B] text-xl font-bold mb-3">Proactive Intelligence</h3>
-            <p class="text-slate-600 text-sm leading-relaxed">Agents don't wait for questions — they anticipate needs based on your calendar and habits.</p>
-          </div>
-
-          <!-- Small card -->
-          <div class="bg-gradient-to-br from-[#2DD4BF]/10 to-[#2DD4BF]/5 rounded-3xl p-8 border border-[#2DD4BF]/20">
-            <div class="w-12 h-12 rounded-2xl bg-[#2DD4BF]/20 flex items-center justify-center mb-6">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
-            </div>
-            <h3 class="text-[#1E293B] text-xl font-bold mb-3">App-Free Living</h3>
-            <p class="text-slate-600 text-sm leading-relaxed">Move away from manual app-switching; your agent interacts with the underlying services for you.</p>
-          </div>
-
-          <!-- Medium card -->
-          <div class="md:col-span-2 bg-[#0F172A] rounded-3xl p-8 border border-[#8B5CF6]/20">
-            <div class="grid sm:grid-cols-2 gap-8 items-center">
-              <div>
-                <div class="w-12 h-12 rounded-2xl bg-[#8B5CF6]/15 flex items-center justify-center mb-6">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8B5CF6" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-                </div>
-                <h3 class="text-white text-2xl font-bold mb-3">Cross-Platform Continuity</h3>
-                <p class="text-slate-300 leading-relaxed">Your agent knows your context across your phone, desktop, car, and home — creating a seamless experience that no single app can deliver.</p>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div class="card-glass p-4 text-center"><div class="text-[#2DD4BF] font-semibold text-sm">Phone</div><div class="text-slate-500 text-xs mt-1">Connected</div></div>
-                <div class="card-glass p-4 text-center"><div class="text-[#2DD4BF] font-semibold text-sm">Desktop</div><div class="text-slate-500 text-xs mt-1">Connected</div></div>
-                <div class="card-glass p-4 text-center"><div class="text-[#8B5CF6] font-semibold text-sm">Car</div><div class="text-slate-500 text-xs mt-1">Connected</div></div>
-                <div class="card-glass p-4 text-center"><div class="text-[#8B5CF6] font-semibold text-sm">Home</div><div class="text-slate-500 text-xs mt-1">Connected</div></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section class="py-24 bg-[#0F172A]">
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-white mb-4">Frequently Asked Questions</h2>
-          <p class="text-slate-400 text-lg">Honest answers to the questions everyone is asking about personal AI agents in 2026.</p>
-        </div>
-        <div class="space-y-4">
-          <div class="card-glass overflow-hidden" data-faq>
-            <button class="w-full text-left p-6 flex items-center justify-between gap-4 faq-btn" aria-expanded="false">
-              <span class="text-white font-medium">What is the main difference between a chatbot and an agent?</span>
-              <svg class="shrink-0 text-[#2DD4BF] transition-transform duration-200 faq-icon" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M5 8l5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-            <div class="faq-answer hidden px-6 pb-6"><p class="text-slate-300 leading-relaxed">A chatbot responds to prompts with information; an agent takes action to achieve a goal. Chatbots talk; agents do. The key difference is agency — the ability to use tools, navigate websites, and complete multi-step tasks autonomously.</p></div>
-          </div>
-          <div class="card-glass overflow-hidden" data-faq>
-            <button class="w-full text-left p-6 flex items-center justify-between gap-4 faq-btn" aria-expanded="false">
-              <span class="text-white font-medium">Do I need a different agent for every task?</span>
-              <svg class="shrink-0 text-[#2DD4BF] transition-transform duration-200 faq-icon" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M5 8l5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-            <div class="faq-answer hidden px-6 pb-6"><p class="text-slate-300 leading-relaxed">While specialized agents exist, the trend in 2026 is toward "General Purpose Personal Agents" (GPPAs) that orchestrate smaller specialized tools on your behalf. One agent can delegate to dozens of specialist sub-agents.</p></div>
-          </div>
-          <div class="card-glass overflow-hidden" data-faq>
-            <button class="w-full text-left p-6 flex items-center justify-between gap-4 faq-btn" aria-expanded="false">
-              <span class="text-white font-medium">Is my data safe with a personal agent?</span>
-              <svg class="shrink-0 text-[#2DD4BF] transition-transform duration-200 faq-icon" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M5 8l5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-            <div class="faq-answer hidden px-6 pb-6"><p class="text-slate-300 leading-relaxed">The most advanced agents in 2026 utilize Local-First processing and Personal Data Stores (PDS), ensuring your private data never leaves your device unless necessary for a specific transaction.</p></div>
-          </div>
-          <div class="card-glass overflow-hidden" data-faq>
-            <button class="w-full text-left p-6 flex items-center justify-between gap-4 faq-btn" aria-expanded="false">
-              <span class="text-white font-medium">Will agents replace mobile apps?</span>
-              <svg class="shrink-0 text-[#2DD4BF] transition-transform duration-200 faq-icon" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M5 8l5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-            <div class="faq-answer hidden px-6 pb-6"><p class="text-slate-300 leading-relaxed">Agents are becoming the primary interface. You won't "open the Uber app"; you will tell your agent "I need to get home," and it will handle the dispatch via API. Apps will persist as backends, but the user-facing interface shifts to conversational agents.</p></div>
-          </div>
-          <div class="card-glass overflow-hidden" data-faq>
-            <button class="w-full text-left p-6 flex items-center justify-between gap-4 faq-btn" aria-expanded="false">
-              <span class="text-white font-medium">Can an agent spend my money?</span>
-              <svg class="shrink-0 text-[#2DD4BF] transition-transform duration-200 faq-icon" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M5 8l5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-            <div class="faq-answer hidden px-6 pb-6"><p class="text-slate-300 leading-relaxed">Only with explicit permissions. Modern agent frameworks use "Transaction Guardrails" where you set budget limits and require biometric authentication (FaceID/TouchID) for any purchase.</p></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Final CTA -->
-    <section class="py-24 bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#0F172A] relative overflow-hidden">
-      <div class="absolute inset-0 pointer-events-none">
-        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-[#2DD4BF] rounded-full blur-3xl" style="opacity:0.05;"></div>
-      </div>
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
-        <h2 class="text-3xl sm:text-4xl font-bold text-white mb-4">
-          The Future is Autonomous. <span class="text-gradient">Are You Ready?</span>
-        </h2>
-        <p class="text-slate-300 text-lg mb-8 max-w-xl mx-auto">
-          Join 50,000+ early adopters receiving our weekly teardown of the latest agentic frameworks and tools.
-        </p>
-        <a
-          href="/newsletter"
-          class="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-bold text-[#0F172A] bg-[#2DD4BF] hover:bg-[#2DD4BF]/90 transition-all text-lg"
-          style="box-shadow: 0 20px 40px rgba(45,212,191,0.25);"
-        >
-          Join the Agent Insight Newsletter
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M1 9h16M9 1l8 8-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <!-- Secondary Action -->
+        <a href="/quiz" class="group flex transition-all md:w-auto text-sm font-normal bg-[#0a0a0b] w-full border-0 rounded-md pt-3 pr-6 pb-3 pl-6 gap-x-2 gap-y-2 items-center justify-center hover:text-white text-slate-400 active:scale-95">
+          <iconify-icon icon="solar:play-circle-linear" class="text-slate-500 group-hover:text-teal-400 transition-colors text-lg"></iconify-icon>
+          <span class="border-b border-transparent group-hover:border-slate-500 transition-all">Take the Readiness Quiz</span>
         </a>
       </div>
-    </section>
+    </div>
+
+    <!-- Dashboard Interface (3D Tilted) -->
+    <div class="dashboard-container w-full max-w-6xl z-20 mx-auto px-4 mt-20 relative">
+      <div class="dashboard-ui relative w-full rounded-xl border bg-[#0a0a0c] overflow-hidden shadow-2xl border-white/10">
+        <!-- Scanline -->
+        <div class="absolute top-0 left-0 w-full h-full bg-gradient-to-b from-transparent via-teal-500/5 to-transparent -translate-y-full pointer-events-none z-30" style="animation: scan 8s linear infinite;"></div>
+
+        <!-- Interface Header -->
+        <div class="h-10 border-b bg-white/[0.02] flex items-center px-4 justify-between select-none border-white/5">
+          <div class="flex items-center gap-3">
+            <div class="flex gap-1.5 opacity-50">
+              <div class="w-2.5 h-2.5 rounded-full bg-red-500/20 border border-red-500/50"></div>
+              <div class="w-2.5 h-2.5 rounded-full bg-yellow-500/20 border border-yellow-500/50"></div>
+              <div class="w-2.5 h-2.5 rounded-full bg-green-500/20 border border-green-500/50"></div>
+            </div>
+            <div class="h-4 w-px mx-1 bg-white/10"></div>
+            <div class="flex items-center gap-2 text-[10px] px-2 py-0.5 rounded border bg-black/40 border-white/5 text-slate-400">
+              <iconify-icon icon="solar:sitemap-linear" class="text-sm"></iconify-icon>
+              <span class="font-mono">personal-agent-core</span>
+            </div>
+          </div>
+          <div class="hidden sm:flex items-center gap-6">
+            <div class="flex items-center gap-2 text-[10px] text-slate-500 font-mono">
+              <span class="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>
+              AUTONOMY ACTIVE
+            </div>
+          </div>
+        </div>
+
+        <!-- Interface Body -->
+        <div class="flex h-[450px]">
+          <!-- Sidebar -->
+          <div class="w-14 md:w-56 border-r bg-white/[0.01] flex flex-col justify-between py-4 border-white/5">
+            <div class="space-y-1 px-2">
+              <div class="flex items-center gap-3 px-3 py-2 rounded-md border text-xs cursor-pointer bg-teal-500/10 border-teal-500/20 text-teal-300">
+                <iconify-icon icon="solar:pulse-linear" class="text-sm"></iconify-icon>
+                <span class="hidden md:inline font-normal">Live Execution</span>
+              </div>
+              <div class="flex items-center gap-3 px-3 py-2 text-slate-500 rounded-md transition-all text-xs cursor-pointer hover:text-slate-300 hover:bg-white/5">
+                <iconify-icon icon="solar:robot-linear" class="text-sm"></iconify-icon>
+                <span class="hidden md:inline">Memory Vault</span>
+              </div>
+              <div class="flex items-center gap-3 px-3 py-2 text-slate-500 rounded-md transition-all text-xs cursor-pointer hover:text-slate-300 hover:bg-white/5">
+                <iconify-icon icon="solar:shield-keyhole-linear" class="text-sm"></iconify-icon>
+                <span class="hidden md:inline">Guardrails</span>
+              </div>
+            </div>
+            <div class="px-4 hidden md:block">
+              <div class="text-[10px] uppercase tracking-widest mb-2 font-normal text-slate-600">Cognitive Load Saved</div>
+              <div class="w-full h-1 rounded-full overflow-hidden mb-1 bg-white/5">
+                <div class="bg-teal-500 w-[92%] h-full rounded-full shadow-[0_0_10px_#14b8a6]"></div>
+              </div>
+              <div class="flex justify-between text-[10px] text-slate-500">
+                <span>This Week</span>
+                <span class="text-white">14.2 hrs</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Main Content -->
+          <div class="flex-1 p-6 overflow-hidden flex flex-col gap-6">
+            <!-- Top Stats -->
+            <div class="grid grid-cols-3 gap-4">
+              <div class="p-4 rounded-lg border bg-gradient-to-br from-white/[0.03] to-transparent border-white/5 relative overflow-hidden">
+                <div class="relative z-10">
+                  <div class="text-[10px] text-slate-500 uppercase tracking-wide mb-1">Tasks Executed</div>
+                  <div class="text-xl font-normal font-mono text-white">1,402</div>
+                  <div class="text-[10px] mt-1 flex items-center gap-1 text-teal-400">
+                    <iconify-icon icon="solar:arrow-right-up-linear" class="text-sm"></iconify-icon> Autonomy High
+                  </div>
+                </div>
+              </div>
+              <div class="p-4 rounded-lg border bg-gradient-to-br from-white/[0.03] to-transparent border-white/5 relative overflow-hidden">
+                <div class="relative z-10">
+                  <div class="text-[10px] text-slate-500 uppercase tracking-wide mb-1">Decisions Made</div>
+                  <div class="text-xl font-normal font-mono text-white">845</div>
+                  <div class="text-[10px] mt-1 flex items-center gap-1 text-teal-400">
+                    <iconify-icon icon="solar:arrow-right-up-linear" class="text-sm"></iconify-icon> +24%
+                  </div>
+                </div>
+              </div>
+              <div class="p-4 rounded-lg border bg-gradient-to-br from-white/[0.03] to-transparent border-white/5 relative overflow-hidden">
+                <div class="relative z-10">
+                  <div class="text-[10px] text-slate-500 uppercase tracking-wide mb-1">Privacy Score</div>
+                  <div class="text-xl font-normal font-mono text-white">100%</div>
+                  <div class="text-[10px] text-slate-500 mt-1">Zero-Knowledge Encrypted</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Main Visualization (Flowchart) -->
+            <div class="flex-1 rounded-lg border bg-[#050505] p-4 relative overflow-hidden flex items-center justify-center border-white/5">
+              <div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(circle, #333 1px, transparent 1px); background-size: 20px 20px;"></div>
+
+              <!-- Node 1 -->
+              <div class="absolute left-[15%] top-[40%] bg-[#1c1c1f] border border-white/10 rounded-lg p-3 shadow-xl z-10 w-36">
+                <div class="flex items-center gap-2 mb-2">
+                  <iconify-icon icon="solar:user-linear" class="text-sm"></iconify-icon>
+                  <span class="text-[10px] text-white font-normal">Delegation</span>
+                </div>
+                <div class="text-[9px] text-slate-500 leading-tight">"Book my flights to SF under $600"</div>
+              </div>
+
+              <!-- Connecting Line -->
+              <svg class="absolute inset-0 w-full h-full pointer-events-none z-0">
+                <path d="M 230 190 C 310 190, 310 150, 390 150" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="4" class="opacity-30"></path>
+                <circle cx="310" cy="170" r="3" fill="#14b8a6" class="animate-ping"></circle>
+              </svg>
+
+              <!-- Node 2 -->
+              <div class="absolute left-[45%] top-[30%] bg-[#1c1c1f] border border-teal-500/30 rounded-lg p-3 shadow-[0_0_20px_rgba(20,184,166,0.1)] z-10 w-40">
+                <div class="flex items-center gap-2 mb-2">
+                  <iconify-icon icon="solar:cpu-bolt-linear" class="text-teal-400 text-sm"></iconify-icon>
+                  <span class="text-[10px] text-white font-normal">Reasoning Engine</span>
+                </div>
+                <div class="text-[9px] text-slate-500 leading-tight">Analyzing preferences, checking APIs, planning sequence...</div>
+              </div>
+
+              <!-- Connecting Line 2 -->
+              <svg class="absolute inset-0 w-full h-full pointer-events-none z-0">
+                <path d="M 540 150 C 620 150, 620 220, 700 220" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="4" class="opacity-30"></path>
+              </svg>
+
+              <!-- Node 3 -->
+              <div class="absolute left-[75%] top-[45%] bg-[#1c1c1f] border border-white/10 rounded-lg p-3 shadow-xl z-10 w-36">
+                <div class="flex items-center gap-2 mb-2">
+                  <iconify-icon icon="solar:card-send-linear" class="text-sm"></iconify-icon>
+                  <span class="text-[10px] text-white font-normal">Execution</span>
+                </div>
+                <div class="text-[9px] text-slate-500 leading-tight">Payment guarded, tickets secured.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="horizon-ring"></div>
   </main>
+
+  <!-- What It Is Section & Benefits (Bento Grid) -->
+  <section id="what" class="relative py-40 bg-transparent overflow-hidden border-t border-white/5">
+    <div class="absolute inset-0 bg-[#020204]/70 -z-10"></div>
+
+    <div class="max-w-7xl mx-auto px-6 relative z-10">
+      <div class="mb-24 max-w-3xl">
+        <span class="text-xs font-mono text-teal-400 uppercase tracking-widest block mb-4">Paradigm Shift</span>
+        <h2 class="text-4xl md:text-5xl font-normal tracking-tight mb-6 font-serif text-white">
+          What are Personal AI Agents?
+        </h2>
+        <p class="text-lg md:text-xl leading-relaxed font-light text-slate-400">
+          Personal AI Agents are autonomous software entities designed to act on behalf of individuals. Unlike reactive chatbots that merely generate text, agents possess true <span class="text-white font-normal">"agency"</span>—the ability to utilize external tools, navigate the web, and execute multi-step workflows without constant human prompting.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <!-- Zero-Cognitive Load -->
+        <div class="group relative overflow-hidden rounded-2xl border bg-[#050505]/80 p-8 hover:border-teal-500/30 transition-colors duration-500 shadow-lg border-white/10 backdrop-blur-sm min-h-[280px]">
+          <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(20,184,166,0.05),transparent_50%)]"></div>
+          <div class="relative z-10 h-full flex flex-col justify-between">
+            <div>
+              <div class="flex items-center gap-3 mb-4">
+                <div class="p-2 rounded-lg border bg-teal-500/5 text-teal-400 border-teal-500/10">
+                  <iconify-icon icon="solar:brain-linear" class="text-2xl"></iconify-icon>
+                </div>
+                <h3 class="text-xl font-normal tracking-tight text-white">Zero-Cognitive Load</h3>
+              </div>
+              <p class="text-base leading-relaxed text-slate-400">
+                Delegate complex outcomes, not just simple tasks. Agents handle the intermediate steps invisibly, saving you hours of mental bandwidth daily.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Proactive Intelligence -->
+        <div class="group relative overflow-hidden rounded-2xl border bg-[#050505]/80 p-8 hover:border-blue-500/30 transition-colors duration-500 shadow-lg border-white/10 backdrop-blur-sm min-h-[280px]">
+          <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(29,78,216,0.05),transparent_50%)]"></div>
+          <div class="relative z-10">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="p-2 rounded-lg border bg-blue-500/5 text-blue-400 border-blue-500/10">
+                <iconify-icon icon="solar:bolt-linear" class="text-2xl"></iconify-icon>
+              </div>
+              <h3 class="text-xl font-normal tracking-tight text-white">Proactive Intelligence</h3>
+            </div>
+            <p class="text-base leading-relaxed text-slate-400">
+              Anticipates needs before they arise by analyzing your context, calendar, and historical preferences to suggest actions or execute background tasks.
+            </p>
+          </div>
+        </div>
+
+        <!-- App-Free Living -->
+        <div class="group relative overflow-hidden rounded-2xl border bg-[#050505]/80 p-8 hover:border-indigo-500/30 transition-colors duration-500 shadow-lg border-white/10 backdrop-blur-sm min-h-[280px]">
+          <div class="relative z-10">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="p-2 rounded-lg border bg-white/5 text-indigo-400 border-white/10">
+                <iconify-icon icon="solar:smartphone-linear" class="text-2xl"></iconify-icon>
+              </div>
+              <h3 class="text-xl font-normal tracking-tight text-white">App-Free Living</h3>
+            </div>
+            <p class="text-base leading-relaxed text-slate-400">
+              The end of the fragmented UI era. Your agent interacts directly with services via API. You no longer need to open 15 different apps to manage your life.
+            </p>
+          </div>
+        </div>
+
+        <!-- Cross-Platform Continuity -->
+        <div class="group relative overflow-hidden rounded-2xl border bg-[#050505]/80 p-8 hover:border-sky-500/30 transition-colors duration-500 shadow-lg border-white/10 backdrop-blur-sm min-h-[280px]">
+          <div class="relative z-10">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="p-2 rounded-lg border bg-white/5 text-sky-400 border-white/10">
+                <iconify-icon icon="solar:infinity-linear" class="text-2xl"></iconify-icon>
+              </div>
+              <h3 class="text-xl font-normal tracking-tight text-white">Cross-Platform Continuity</h3>
+            </div>
+            <p class="text-base leading-relaxed text-slate-400">
+              A singular digital identity that follows you. Your agent travels seamlessly across your devices, smart vehicles, and spatial computing environments.
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- How It Works Section (4 Steps) -->
+  <section id="process" class="relative py-40 bg-transparent overflow-hidden border-t border-white/5">
+    <div class="absolute inset-0 bg-[#020204]/70 -z-10"></div>
+
+    <div class="max-w-7xl mx-auto px-6 relative z-10">
+      <div class="text-center mb-20">
+        <h2 class="text-4xl font-normal text-white tracking-tight font-serif mb-6">How Autonomy Works</h2>
+        <p class="text-lg text-slate-400 max-w-2xl mx-auto font-light">The anatomy of a successful agent interaction in 2026, breaking down intent into tangible real-world outcomes.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div class="p-8 rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] transition-colors relative group backdrop-blur-sm">
+          <div class="text-5xl font-normal text-white/5 absolute right-6 top-6 group-hover:text-teal-500/10 transition-colors">01</div>
+          <div class="w-12 h-12 rounded-full bg-teal-900/20 flex items-center justify-center mb-6 text-teal-400 border border-teal-500/20">
+            <iconify-icon icon="solar:target-linear" class="text-xl"></iconify-icon>
+          </div>
+          <h3 class="text-lg text-white font-normal mb-3">Delegation</h3>
+          <p class="text-sm text-slate-500 leading-relaxed">You define the high-level goal using natural language. The agent interprets the desired outcome and parameters without needing exact step-by-step instructions.</p>
+        </div>
+        <div class="p-8 rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] transition-colors relative group backdrop-blur-sm">
+          <div class="text-5xl font-normal text-white/5 absolute right-6 top-6 group-hover:text-blue-500/10 transition-colors">02</div>
+          <div class="w-12 h-12 rounded-full bg-blue-900/20 flex items-center justify-center mb-6 text-blue-400 border border-blue-500/20">
+            <iconify-icon icon="solar:diagram-up-linear" class="text-xl"></iconify-icon>
+          </div>
+          <h3 class="text-lg text-white font-normal mb-3">Reasoning</h3>
+          <p class="text-sm text-slate-500 leading-relaxed">The agent breaks the primary goal into logical sub-tasks. It searches its memory, verifies context, and dynamically plans the optimal execution path.</p>
+        </div>
+        <div class="p-8 rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] transition-colors relative group backdrop-blur-sm">
+          <div class="text-5xl font-normal text-white/5 absolute right-6 top-6 group-hover:text-indigo-500/10 transition-colors">03</div>
+          <div class="w-12 h-12 rounded-full bg-indigo-900/20 flex items-center justify-center mb-6 text-indigo-400 border border-indigo-500/20">
+            <iconify-icon icon="solar:code-circle-linear" class="text-xl"></iconify-icon>
+          </div>
+          <h3 class="text-lg text-white font-normal mb-3">Execution</h3>
+          <p class="text-sm text-slate-500 leading-relaxed">Autonomous navigation of APIs and headless browsers. The agent inputs data, books services, or writes code entirely in the background.</p>
+        </div>
+        <div class="p-8 rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] transition-colors relative group backdrop-blur-sm">
+          <div class="text-5xl font-normal text-white/5 absolute right-6 top-6 group-hover:text-sky-500/10 transition-colors">04</div>
+          <div class="w-12 h-12 rounded-full bg-sky-900/20 flex items-center justify-center mb-6 text-sky-400 border border-sky-500/20">
+            <iconify-icon icon="solar:shield-check-linear" class="text-xl"></iconify-icon>
+          </div>
+          <h3 class="text-lg text-white font-normal mb-3">Verification</h3>
+          <p class="text-sm text-slate-500 leading-relaxed">For high-stakes actions, the agent pauses for human authorization. Post-execution, it learns from feedback to improve future performance.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- pSEO Use Cases Grid -->
+  <section id="usecases" class="relative py-40 bg-transparent border-t border-white/5">
+    <div class="absolute inset-0 bg-[#020204]/70 -z-10"></div>
+
+    <div class="max-w-7xl mx-auto px-6 z-10 relative">
+      <div class="text-center mb-20">
+        <span class="text-xs font-mono text-teal-400 uppercase tracking-widest">Industry Adaptability</span>
+        <h2 class="text-4xl font-serif text-white mt-6 mb-6">Persona-Driven Agents</h2>
+        <p class="text-slate-400 font-light text-lg max-w-2xl mx-auto">Explore how generalized intelligence forms into highly specialized partners across various disciplines in 2026.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <!-- Persona 1 -->
+        <a href="/for/architects-ai-agents" class="group block relative rounded-2xl border border-white/10 bg-[#08080a] overflow-hidden hover:border-teal-500/50 transition-all duration-500">
+          <div class="h-48 overflow-hidden relative bg-gradient-to-br from-teal-900/20 to-[#0a0a0c] flex items-center justify-center">
+            <iconify-icon icon="solar:buildings-linear" class="text-teal-400/30 text-8xl"></iconify-icon>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#08080a] to-transparent"></div>
+          </div>
+          <div class="p-6 relative z-10 -mt-8">
+            <div class="w-12 h-12 rounded-xl bg-[#08080a] border border-white/10 flex items-center justify-center mb-4 text-teal-400">
+              <iconify-icon icon="solar:buildings-linear" class="text-xl"></iconify-icon>
+            </div>
+            <h3 class="text-xl font-normal text-white mb-2">AI Agents for Architects</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">Agents that autonomously run compliance checks against local zoning laws, source sustainable materials, and update CAD models dynamically based on feedback.</p>
+          </div>
+        </a>
+
+        <!-- Persona 2 -->
+        <a href="/for/digital-nomads-ai-agents" class="group block relative rounded-2xl border border-white/10 bg-[#08080a] overflow-hidden hover:border-blue-500/50 transition-all duration-500">
+          <div class="h-48 overflow-hidden relative bg-gradient-to-br from-blue-900/20 to-[#0a0a0c] flex items-center justify-center">
+            <iconify-icon icon="solar:earth-linear" class="text-blue-400/30 text-8xl"></iconify-icon>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#08080a] to-transparent"></div>
+          </div>
+          <div class="p-6 relative z-10 -mt-8">
+            <div class="w-12 h-12 rounded-xl bg-[#08080a] border border-white/10 flex items-center justify-center mb-4 text-blue-400">
+              <iconify-icon icon="solar:earth-linear" class="text-xl"></iconify-icon>
+            </div>
+            <h3 class="text-xl font-normal text-white mb-2">AI Agents for Digital Nomads</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">Handling complex multi-leg travel logistics, managing dual-currency accounting, and syncing meeting schedules automatically across shifting timezones.</p>
+          </div>
+        </a>
+
+        <!-- Persona 3 -->
+        <a href="/for/software-engineers-ai-agents" class="group block relative rounded-2xl border border-white/10 bg-[#08080a] overflow-hidden hover:border-indigo-500/50 transition-all duration-500">
+          <div class="h-48 overflow-hidden relative bg-gradient-to-br from-indigo-900/20 to-[#0a0a0c] flex items-center justify-center">
+            <iconify-icon icon="solar:code-linear" class="text-indigo-400/30 text-8xl"></iconify-icon>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#08080a] to-transparent"></div>
+          </div>
+          <div class="p-6 relative z-10 -mt-8">
+            <div class="w-12 h-12 rounded-xl bg-[#08080a] border border-white/10 flex items-center justify-center mb-4 text-indigo-400">
+              <iconify-icon icon="solar:code-linear" class="text-xl"></iconify-icon>
+            </div>
+            <h3 class="text-xl font-normal text-white mb-2">AI Agents for Engineers</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">Autonomous environment setup, preliminary code reviews, dependency updates, and managing CI/CD pipeline alerts while you sleep.</p>
+          </div>
+        </a>
+      </div>
+
+      <div class="text-center mt-12">
+        <a href="/use-cases" class="inline-flex items-center gap-2 text-sm text-teal-400 hover:text-teal-300 transition-colors border-b border-teal-500/30 hover:border-teal-400 pb-0.5">
+          View all 10 persona profiles
+          <iconify-icon icon="solar:arrow-right-linear" class="text-sm"></iconify-icon>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ Section -->
+  <section class="py-40 bg-transparent border-t border-white/5 relative">
+    <div class="absolute inset-0 bg-[#020204]/70 -z-10"></div>
+
+    <div class="max-w-3xl mx-auto px-6 relative z-10">
+      <h2 class="text-3xl md:text-4xl font-normal text-white mb-16 text-center font-serif">Frequently Asked Questions</h2>
+      <div class="space-y-4">
+        <details class="group bg-[#0a0a0c]/90 border border-white/5 rounded-lg open:border-teal-500/20 transition-colors">
+          <summary class="flex justify-between items-center font-normal cursor-pointer list-none p-6 text-slate-300 group-hover:text-white transition-colors">
+            <span>What is the main difference between a chatbot and an agent?</span>
+            <span class="transition group-open:rotate-180"><iconify-icon icon="solar:alt-arrow-down-linear"></iconify-icon></span>
+          </summary>
+          <div class="text-slate-500 text-sm mt-0 px-6 pb-6 leading-relaxed">
+            A chatbot is fundamentally a conversational interface—you talk to it, and it gives you information or text back. A personal agent is an autonomous software operator. It doesn't just chat; it holds agency to use digital tools, navigate APIs, make decisions, and execute complex workflows without needing your constant input.
+          </div>
+        </details>
+        <details class="group bg-[#0a0a0c]/90 border border-white/5 rounded-lg open:border-teal-500/20 transition-colors">
+          <summary class="flex justify-between items-center font-normal cursor-pointer list-none p-6 text-slate-300 group-hover:text-white transition-colors">
+            <span>Do I need a different agent for every task?</span>
+            <span class="transition group-open:rotate-180"><iconify-icon icon="solar:alt-arrow-down-linear"></iconify-icon></span>
+          </summary>
+          <div class="text-slate-500 text-sm mt-0 px-6 pb-6 leading-relaxed">
+            No. By 2026, the architectural standard is the "General Agent Router." You interact with one primary personal agent. This main agent understands your context and will autonomously spin up or delegate tasks to specialized sub-agents invisibly in the background.
+          </div>
+        </details>
+        <details class="group bg-[#0a0a0c]/90 border border-white/5 rounded-lg open:border-teal-500/20 transition-colors">
+          <summary class="flex justify-between items-center font-normal cursor-pointer list-none p-6 text-slate-300 group-hover:text-white transition-colors">
+            <span>Is my data safe with a personal agent?</span>
+            <span class="transition group-open:rotate-180"><iconify-icon icon="solar:alt-arrow-down-linear"></iconify-icon></span>
+          </summary>
+          <div class="text-slate-500 text-sm mt-0 px-6 pb-6 leading-relaxed">
+            Data security is paramount. Leading 2026 agents operate on "Local-First" or "Zero-Knowledge" architectures. Your personal memory vault is encrypted locally on your device or personal cloud. The agent only transmits necessary context to external LLMs during execution, stripping PII before any network request.
+          </div>
+        </details>
+        <details class="group bg-[#0a0a0c]/90 border border-white/5 rounded-lg open:border-teal-500/20 transition-colors">
+          <summary class="flex justify-between items-center font-normal cursor-pointer list-none p-6 text-slate-300 group-hover:text-white transition-colors">
+            <span>Will agents replace mobile apps?</span>
+            <span class="transition group-open:rotate-180"><iconify-icon icon="solar:alt-arrow-down-linear"></iconify-icon></span>
+          </summary>
+          <div class="text-slate-500 text-sm mt-0 px-6 pb-6 leading-relaxed">
+            Yes, for most utilitarian tasks. We are shifting to an "App-Free" paradigm. Instead of opening Uber, Yelp, and a calendar app to plan dinner, you simply tell your agent the goal. The agent interacts with those services directly via headless API connections.
+          </div>
+        </details>
+        <details class="group bg-[#0a0a0c]/90 border border-white/5 rounded-lg open:border-teal-500/20 transition-colors">
+          <summary class="flex justify-between items-center font-normal cursor-pointer list-none p-6 text-slate-300 group-hover:text-white transition-colors">
+            <span>Can an agent spend my money?</span>
+            <span class="transition group-open:rotate-180"><iconify-icon icon="solar:alt-arrow-down-linear"></iconify-icon></span>
+          </summary>
+          <div class="text-slate-500 text-sm mt-0 px-6 pb-6 leading-relaxed">
+            Only within strict boundaries. This is managed by the <strong class="text-slate-300">Transaction Guardrail</strong> system of 2026. You pre-authorize micro-budgets (e.g., "$50/month for software subscriptions"). For anything outside these parameters, the agent halts execution and sends an approval request to your device via biometrics before funds are released.
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
 
   <Footer />
 </BaseLayout>
-
-<style>
-  @keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-</style>
-
-<script>
-  document.querySelectorAll('.faq-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const item = btn.closest('[data-faq]');
-      const answer = item?.querySelector('.faq-answer');
-      const icon = btn.querySelector('.faq-icon');
-      const isOpen = !answer?.classList.contains('hidden');
-
-      document.querySelectorAll('[data-faq]').forEach(el => {
-        el.querySelector('.faq-answer')?.classList.add('hidden');
-        (el.querySelector('.faq-icon') as HTMLElement | null)?.style && ((el.querySelector('.faq-icon') as HTMLElement).style.transform = '');
-        el.querySelector('.faq-btn')?.setAttribute('aria-expanded', 'false');
-      });
-
-      if (!isOpen && answer && icon) {
-        answer.classList.remove('hidden');
-        (icon as HTMLElement).style.transform = 'rotate(180deg)';
-        btn.setAttribute('aria-expanded', 'true');
-      }
-    });
-  });
-</script>

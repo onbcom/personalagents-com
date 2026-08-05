@@ -3,6 +3,40 @@ import { defineConfig, devices } from '@playwright/test'
 const PORT = Number(process.env.E2E_PORT ?? 3100)
 const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${PORT}`
 
+/**
+ * Test-only auth configuration for the server Playwright starts.
+ *
+ * `authConfig()` in src/lib/env.ts requires AUTH_SECRET, AUTH_GOOGLE_ID, and
+ * AUTH_GOOGLE_SECRET, and throws `MissingConfigError` when any is absent. That
+ * throw happens while building the Auth.js options, which is *before* the
+ * session is read — so on a machine without those variables the /admin route
+ * rendered the error boundary instead of redirecting to sign-in, and the two
+ * admin guard specs failed for an environmental reason that had nothing to do
+ * with the guard itself.
+ *
+ * These placeholders exist to get the app past that configuration check so the
+ * guard can be exercised at all. They are deliberately NOT credentials:
+ *
+ *   - They are obvious non-secrets, safe to read in a public repository, and
+ *     `scripts/secret-scan.ts` runs over this file like any other.
+ *   - They authenticate nobody. The Google client id and secret are invalid, so
+ *     no sign-in can complete with them; the specs assert the unauthenticated
+ *     redirect, which is exactly the path they enable.
+ *   - They weaken no production behaviour. `webServer.env` applies only to the
+ *     `next start` process Playwright spawns for the local suite, and it is not
+ *     used at all when E2E_BASE_URL points at a real deployment.
+ *
+ * Each falls back to the real environment variable when one is present, so a
+ * session that does have auth configured keeps using it rather than being
+ * silently downgraded to a placeholder.
+ */
+const E2E_AUTH_ENV = {
+  AUTH_SECRET: process.env.AUTH_SECRET ?? 'e2e-placeholder-not-a-real-secret',
+  AUTH_GOOGLE_ID: process.env.AUTH_GOOGLE_ID ?? 'e2e-placeholder-not-a-real-client-id',
+  AUTH_GOOGLE_SECRET:
+    process.env.AUTH_GOOGLE_SECRET ?? 'e2e-placeholder-not-a-real-client-secret',
+}
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -31,5 +65,6 @@ export default defineConfig({
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
+        env: E2E_AUTH_ENV,
       },
 })

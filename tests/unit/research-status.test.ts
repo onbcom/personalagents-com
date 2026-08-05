@@ -29,6 +29,11 @@ function input(overrides: Partial<Parameters<typeof describeReportProgress>[0]> 
     leaseExpiresAt: null,
     packetSha256: null,
     packetPreparedAt: null,
+    // Identity is the other dimension, and it has its own suite
+    // (tests/unit/research-identity-view.test.ts). These cases are about
+    // progress, so they hold identity at "not replaced" rather than letting it
+    // silently decide a flag one of them is asserting.
+    supersededAt: null,
     ...overrides,
   }
 }

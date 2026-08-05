@@ -55,7 +55,12 @@ export async function GET(
     leaseExpiresAt: report.leaseExpiresAt,
     packetSha256: report.packetSha256,
     packetPreparedAt: report.packetPreparedAt,
+    supersededAt: report.supersededAt,
   })
+  // `canSubmit` now also fails closed on the report's identity, so a packet for
+  // a report that was held or replaced after it went out stops being
+  // downloadable at the same moment the result stops being acceptable. The
+  // conditions match the page, still, and for the original reason.
   if (!progress.canSubmit) return notFound()
 
   const packet = await readOutstandingPacket({

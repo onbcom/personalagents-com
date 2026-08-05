@@ -10,7 +10,11 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { pendingClaims, pendingResults } from '@/lib/evidence/review'
 import { listJobs } from '@/lib/model-runtime/queue'
-import { describeReportProgress, listResearchReports } from '@/lib/research/status'
+import {
+  describeReportProgress,
+  listResearchReports,
+  summariseReportIdentity,
+} from '@/lib/research/status'
 import { modelRuntimeMode } from '@/lib/env'
 import { currentOperator } from '@/lib/session'
 
@@ -133,6 +137,10 @@ export default async function AdminPage() {
           <ul className="mt-6 space-y-px overflow-hidden rounded-card border border-space-200 bg-space-200">
             {reports.value.map((report) => {
               const progress = describeReportProgress(report)
+              // Said here as well as on the report's own screen: a held or
+              // replaced report that reads like every other row is one an
+              // operator has to open to find out about.
+              const identity = summariseReportIdentity(report)
               return (
                 <li
                   key={report.id}
@@ -142,6 +150,9 @@ export default async function AdminPage() {
                     <Link href={`/admin/research/${report.id}/`} className="underline">
                       {report.platformSlug}
                     </Link>
+                    {identity.blocked ? (
+                      <span className="ml-2 text-sm text-red-800">{identity.label}</span>
+                    ) : null}
                     <p className="mt-1 text-sm text-space-600">
                       {progress.label} · {report.processingMode} · attempt{' '}
                       {progress.attemptsUsed}/{report.maxAttempts}

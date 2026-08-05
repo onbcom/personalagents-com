@@ -55,6 +55,16 @@ export interface ProgressInput {
   leaseExpiresAt: Date | null
   packetSha256: string | null
   packetPreparedAt: Date | null
+  /**
+   * When this report stopped being the one that may advance for its run, or
+   * null while it still is (0012, SPEC.md §8.3).
+   *
+   * Required rather than optional so that adding it forced every caller to say
+   * what it knows. A report is replaced by an operator action taken elsewhere,
+   * possibly while this one has a packet outstanding, and a caller that
+   * defaulted it to "not replaced" would be offering buttons the core refuses.
+   */
+  supersededAt: Date | null
 }
 
 export interface ReportProgress {
@@ -78,6 +88,16 @@ export interface ReportProgress {
 
 const TERMINAL_JOB_STATUSES = new Set(['succeeded', 'cancelled'])
 
+/**
+ * Intake states in which a report's identity, not its progress, is what stops
+ * it. `ingestResearchResult` refuses both by name, and the one-current-report
+ * index in 0012 excludes both.
+ */
+const IDENTITY_INERT_STATES = new Set(['quarantined', 'rejected'])
+
+/** States from which `leaseReportForProcessing` will claim a report. */
+const LEASABLE_INTAKE_STATES = new Set(['pending', 'repair_required'])
+
 export function describeReportProgress(
   input: ProgressInput,
   now: Date = new Date(),
@@ -95,14 +115,25 @@ export function describeReportProgress(
   const packetLive = packetExpiresAt !== null && packetExpiresAt.getTime() > now.getTime()
 
   // The lease predicate from processing.ts, restated: the report must be in a
-  // state that wants work, the job must be claimable, and attempts must be left.
+  // state that wants work, its identity must not have been settled against it,
+  // the job must be claimable, and attempts must be left. `superseded_at IS
+  // NULL` is in the lease statement itself — a replaced report keeps a pending
+  // job, because nothing cancels it, so the job row alone would say yes.
   const canPrepare =
-    (input.intakeState === 'pending' || input.intakeState === 'repair_required') &&
+    LEASABLE_INTAKE_STATES.has(input.intakeState) &&
+    input.supersededAt === null &&
     input.attempts < input.maxAttempts &&
     (input.jobStatus === 'pending' || (input.jobStatus === 'leased' && !leaseLive))
 
-  // The ingestion predicate: a live packet, and a job that still accepts results.
-  const canSubmit = packetLive && !TERMINAL_JOB_STATUSES.has(input.jobStatus)
+  // The ingestion predicate: a live packet, a job that still accepts results,
+  // and a report whose identity still permits one. Quarantine and replacement
+  // both happen to reports that are already in flight with a packet outstanding,
+  // which is exactly when this flag is read.
+  const canSubmit =
+    packetLive &&
+    !TERMINAL_JOB_STATUSES.has(input.jobStatus) &&
+    !IDENTITY_INERT_STATES.has(input.intakeState) &&
+    input.supersededAt === null
 
   const base = {
     attemptsUsed: input.attempts,
@@ -207,6 +238,230 @@ const LABELS: Record<ReportPhase, { label: string; detail: string }> = {
 }
 
 // ---------------------------------------------------------------------------
+// Identity (SPEC.md §8.3, migration 0012)
+// ---------------------------------------------------------------------------
+
+/**
+ * A report's standing for its research run, which is a different question from
+ * how far it has got.
+ *
+ * Progress and identity are two dimensions and neither substitutes for the
+ * other: a report can be `accepted` — a result was ingested, and that remains
+ * true — and superseded an hour later by a corrected one, at which point nothing
+ * derived from it may advance. Collapsing the two into one badge would have to
+ * pick a winner, and whichever it picked would hide the other.
+ */
+export type IdentityResolution = 'current' | 'quarantined' | 'rejected' | 'superseded'
+
+export interface IdentityInput {
+  intakeState: string
+  quarantineReason: string | null
+  identityWarnings: string[]
+  supersededByReportId: string | null
+  supersededAt: Date | null
+  replacesReportId: string | null
+  researchRunId: string
+  contentSha256: string
+  packetSha256: string | null
+}
+
+/**
+ * What an operator is shown about a report's identity.
+ *
+ * Everything on it is a string, a boolean, a date, or a list of strings, and
+ * the digests are abbreviated on the way in. That is not incidental: this
+ * object is what a component spreads onto a page, and the value of it being
+ * built by hand — rather than a row being passed through — is that a column
+ * added to `research_reports` later cannot arrive on a screen without someone
+ * writing a line here to put it there.
+ */
+export interface ReportIdentity {
+  resolution: IdentityResolution
+  /** Short headline for the screen. */
+  label: string
+  /** What this standing means for the report, in a sentence an operator can act on. */
+  detail: string
+  /** True when identity alone stops this report advancing. */
+  blocked: boolean
+  /** Why it is blocked, in the words the refusal will use. Null when it is not. */
+  blockedReason: string | null
+  /**
+   * The report-state half of the lease predicate in processing.ts: a leasable
+   * intake state and no supersession. The job half — attempts, status, lease —
+   * is `ReportProgress.canPrepare`, which folds this in.
+   */
+  eligibleForProcessing: boolean
+  /**
+   * Whether a result or claim derived from this report may be ingested,
+   * imported, approved or published. Restates the lineage guards in
+   * processing.ts, review.ts and publication.ts, which refuse quarantined,
+   * rejected and superseded reports alike.
+   */
+  eligibleForReview: boolean
+  quarantineReason: string | null
+  warnings: string[]
+  supersededByReportId: string | null
+  supersededAt: Date | null
+  replacesReportId: string | null
+  researchRunId: string
+  contentDigestShort: string
+  packetDigestShort: string | null
+}
+
+/** How much of a digest is enough to compare two by eye. Matches intake.ts. */
+const DIGEST_PREFIX = 12
+
+/** How much of a UUID the screens already show. */
+const ID_PREFIX = 8
+
+/**
+ * A digest, shortened for display.
+ *
+ * A content hash is not a secret, but a full one is 64 characters of noise that
+ * an operator reads by its first few either way, and keeping whole hashes off
+ * rendered pages means the "no 64-hex in an anonymous response" check in the
+ * browser suite stays a statement about leakage rather than about layout.
+ */
+export function abbreviateDigest(digest: string | null): string | null {
+  if (!digest) return null
+  if (digest.length <= DIGEST_PREFIX) return digest
+  return digest.slice(0, DIGEST_PREFIX) + '…'
+}
+
+/** A report id, shortened to the prefix the admin screens already use. */
+export function abbreviateId(id: string | null): string | null {
+  if (!id) return null
+  if (id.length <= ID_PREFIX) return id
+  return id.slice(0, ID_PREFIX) + '…'
+}
+
+function day(value: Date | null): string {
+  return value ? new Date(value).toISOString().slice(0, 10) : 'an earlier date'
+}
+
+export interface IdentitySummary {
+  resolution: IdentityResolution
+  label: string
+  detail: string
+  blocked: boolean
+}
+
+/**
+ * A report's standing, from the two columns that decide it.
+ *
+ * Split out from the full view model so the review queue can say "held" beside
+ * a row without reading the prose that explains it: the queue's job is to say
+ * which rows need reading, not to be read instead of them. Both callers get the
+ * same answer from the same function, which is the point — a queue that
+ * disagreed with the screen it links to would be worse than a queue that said
+ * nothing.
+ *
+ * Precedence follows the order the core asks the same questions in
+ * (processing.ts: quarantined, then rejected, then superseded), so the headline
+ * an operator reads is the one the refusal will cite.
+ */
+export function summariseReportIdentity(input: {
+  intakeState: string
+  supersededAt: Date | null
+}): IdentitySummary {
+  const resolution: IdentityResolution =
+    input.intakeState === 'quarantined'
+      ? 'quarantined'
+      : input.intakeState === 'rejected'
+        ? 'rejected'
+        : input.supersededAt !== null
+          ? 'superseded'
+          : 'current'
+
+  return {
+    resolution,
+    ...IDENTITY_LABELS[resolution],
+    blocked: resolution !== 'current',
+  }
+}
+
+/**
+ * Reads the identity columns and says what they mean.
+ *
+ * Precedence follows the order the core asks the same questions in — quarantine,
+ * then rejection, then supersession — so the headline an operator reads is the
+ * one the refusal will cite when they try to act. Nothing is hidden by that
+ * ordering: the lineage pointers are returned whatever the resolution, so a
+ * report that is both held and replaced shows both.
+ *
+ * It decides nothing. It reads, and it says what it read.
+ */
+export function describeReportIdentity(input: IdentityInput): ReportIdentity {
+  const { resolution, label, detail, blocked } = summariseReportIdentity(input)
+
+  const supersessionSentence =
+    `Report ${abbreviateId(input.supersededByReportId) ?? 'unknown'} replaced this one for ` +
+    `this research run on ${day(input.supersededAt)}. This report is retained in full as ` +
+    'evidence — its bytes, its digest and any claims already derived from it are intact — ' +
+    'but it no longer advances, and nothing sourced to it may be approved or published.'
+
+  const blockedReason =
+    resolution === 'quarantined'
+      ? (input.quarantineReason ??
+        'Held for identity review; no reason was recorded. Nothing will be extracted ' +
+          'from this report until the hold is resolved.')
+      : resolution === 'rejected'
+        ? 'This report was rejected at intake. It accepts no result, and nothing may be ' +
+          'derived from it.'
+        : resolution === 'superseded'
+          ? supersessionSentence
+          : null
+
+  return {
+    resolution,
+    label,
+    detail,
+    blocked,
+    blockedReason,
+    eligibleForProcessing:
+      resolution === 'current' && LEASABLE_INTAKE_STATES.has(input.intakeState),
+    eligibleForReview: resolution === 'current',
+    quarantineReason: input.quarantineReason,
+    warnings: [...input.identityWarnings],
+    supersededByReportId: input.supersededByReportId,
+    supersededAt: input.supersededAt,
+    replacesReportId: input.replacesReportId,
+    researchRunId: input.researchRunId,
+    contentDigestShort: abbreviateDigest(input.contentSha256) ?? '—',
+    packetDigestShort: abbreviateDigest(input.packetSha256),
+  }
+}
+
+const IDENTITY_LABELS: Record<IdentityResolution, { label: string; detail: string }> = {
+  current: {
+    label: 'Current report for this run',
+    detail:
+      'This is the one report advancing for its research run. Its identity raises no ' +
+      'question that would hold it.',
+  },
+  quarantined: {
+    label: 'Held for identity review',
+    detail:
+      'These bytes were already on file under another identity, so which report this is ' +
+      'has to be settled by a person. Nothing will be extracted from it, no result will ' +
+      'be accepted for it, and no claim sourced to it may be approved or published.',
+  },
+  rejected: {
+    label: 'Rejected at intake',
+    detail:
+      'This report was refused when it arrived and was never eligible for processing. ' +
+      'It is kept as a record of what was submitted.',
+  },
+  superseded: {
+    label: 'Replaced by a later report',
+    detail:
+      'A newer report for this research run took over. This one keeps everything it had ' +
+      'and stops advancing: it is still evidence, and it is no longer the evidence that ' +
+      'may be acted on.',
+  },
+}
+
+// ---------------------------------------------------------------------------
 // Reads
 // ---------------------------------------------------------------------------
 
@@ -243,6 +498,16 @@ export interface ResearchReportStatus {
   packetWarnings: string[]
   ingestionWarnings: string[]
   ingestionExceptions: string[]
+
+  // Identity (0012). Read here rather than on a second query because "may I act
+  // on this" is asked at the same moment as "where is this", and two reads
+  // could disagree.
+  quarantineReason: string | null
+  identityWarnings: string[]
+  supersededByReportId: string | null
+  supersededAt: Date | null
+  replacesReportId: string | null
+
   createdAt: Date
   updatedAt: Date
 
@@ -295,6 +560,11 @@ interface StatusRow {
   packet_warnings: unknown
   ingestion_warnings: unknown
   ingestion_exceptions: unknown
+  quarantine_reason: string | null
+  identity_warnings: unknown
+  superseded_by_report_id: string | null
+  superseded_at: Date | null
+  replaces_report_id: string | null
   created_at: Date
   updated_at: Date
   job_status: string
@@ -330,6 +600,8 @@ export async function readResearchReportStatus(
             r.intake_state, r.extraction_status, r.failure_reason,
             r.packet_version, r.packet_sha256, r.packet_prepared_at,
             r.packet_warnings, r.ingestion_warnings, r.ingestion_exceptions,
+            r.quarantine_reason, r.identity_warnings,
+            r.superseded_by_report_id, r.superseded_at, r.replaces_report_id,
             r.created_at, r.updated_at,
             j.status AS job_status, j.attempts, j.max_attempts,
             j.lease_expires_at, j.run_after, j.last_error
@@ -372,6 +644,11 @@ export async function readResearchReportStatus(
     packetWarnings: strings(row.packet_warnings),
     ingestionWarnings: strings(row.ingestion_warnings),
     ingestionExceptions: strings(row.ingestion_exceptions),
+    quarantineReason: row.quarantine_reason,
+    identityWarnings: strings(row.identity_warnings),
+    supersededByReportId: row.superseded_by_report_id,
+    supersededAt: row.superseded_at,
+    replacesReportId: row.replaces_report_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     jobStatus: row.job_status,
@@ -404,6 +681,17 @@ export interface ResearchReportListItem {
   leaseExpiresAt: Date | null
   packetSha256: string | null
   packetPreparedAt: Date | null
+  /**
+   * Carried on the list, not only the detail screen, for two reasons: a
+   * replaced report that reads like every other row in the queue is one an
+   * operator opens to find out, and `describeReportProgress` needs it to decide
+   * the same flags here as it does there.
+   *
+   * The reason a report is held is deliberately not carried. It is prose, and
+   * prose belongs on the screen that has room for it — the queue's job is to
+   * say which rows need reading, not to be read instead of them.
+   */
+  supersededAt: Date | null
   createdAt: Date
 }
 
@@ -419,6 +707,7 @@ interface ListRow {
   lease_expires_at: Date | null
   packet_sha256: string | null
   packet_prepared_at: Date | null
+  superseded_at: Date | null
   created_at: Date
 }
 
@@ -428,7 +717,8 @@ export async function listResearchReports(limit = 15): Promise<ResearchReportLis
     `SELECT r.id, p.slug AS platform_slug, r.processing_mode,
             to_char(r.report_date, 'YYYY-MM-DD') AS report_date,
             r.intake_state, j.status AS job_status, j.attempts, j.max_attempts,
-            j.lease_expires_at, r.packet_sha256, r.packet_prepared_at, r.created_at
+            j.lease_expires_at, r.packet_sha256, r.packet_prepared_at,
+            r.superseded_at, r.created_at
        FROM research_reports r
        JOIN platforms p ON p.id = r.platform_id
        JOIN jobs j ON j.id = r.job_id
@@ -449,6 +739,7 @@ export async function listResearchReports(limit = 15): Promise<ResearchReportLis
     leaseExpiresAt: row.lease_expires_at,
     packetSha256: row.packet_sha256,
     packetPreparedAt: row.packet_prepared_at,
+    supersededAt: row.superseded_at,
     createdAt: row.created_at,
   }))
 }

@@ -24,9 +24,12 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { currentOperator } from '@/lib/session'
 import {
+  abbreviateId,
+  describeReportIdentity,
   describeReportProgress,
   readOutstandingPacket,
   readResearchReportStatus,
+  type ReportIdentity,
 } from '@/lib/research/status'
 import { buildSubmissionTemplate } from '@/lib/research/processing'
 import { ActionForm } from '../../_components/action-form'
@@ -75,6 +78,96 @@ function Notices({ title, items, tone }: { title: string; items: string[]; tone:
   )
 }
 
+/**
+ * Whether this report is the one that counts for its research run, and what
+ * follows from that.
+ *
+ * It is placed above everything else on the page because it outranks
+ * everything else on the page: a held or replaced report can read "Result
+ * ingested" and have a full set of findings, none of which may be used. The
+ * eligibility lines say so in the same words the core will use when it refuses,
+ * so an operator who reads this and then tries anyway is told the same thing
+ * twice rather than something new.
+ *
+ * Read-only, deliberately. Resolving a hold or reversing a replacement is a
+ * decision with consequences for published evidence, and there is no button
+ * here that takes one.
+ */
+function Identity({ identity }: { identity: ReportIdentity }) {
+  const supersededBy = abbreviateId(identity.supersededByReportId)
+  const replaces = abbreviateId(identity.replacesReportId)
+
+  return (
+    <section className="mt-10">
+      <h2 className="text-xl">Identity</h2>
+      <div
+        className={`mt-4 rounded-card p-5 text-sm ${
+          identity.blocked ? 'bg-space-100 text-red-800' : 'bg-space-100 text-space-700'
+        }`}
+      >
+        <p className="font-medium">
+          {identity.label}
+          {identity.blocked ? ' — blocked' : ''}
+        </p>
+        <p className="mt-2">{identity.detail}</p>
+        {identity.blockedReason ? <p className="mt-3">{identity.blockedReason}</p> : null}
+      </div>
+
+      <dl className="mt-6 grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
+        <Field label="Identity resolution">
+          <code className="font-mono text-xs">{identity.resolution}</code>
+        </Field>
+        <Field label="Research run">
+          <code className="break-all font-mono text-xs">{identity.researchRunId}</code>
+        </Field>
+        <Field label="May be processed">
+          {identity.eligibleForProcessing
+            ? 'Yes — its identity and state allow extraction.'
+            : 'No — nothing will be extracted from it.'}
+        </Field>
+        <Field label="May be reviewed or published">
+          {identity.eligibleForReview
+            ? 'Yes — findings from it can be reviewed one at a time.'
+            : 'No — no result, claim or publication may be sourced to it.'}
+        </Field>
+        <Field label="Content digest">
+          <code className="font-mono text-xs">{identity.contentDigestShort}</code>
+        </Field>
+        <Field label="Packet digest">
+          <code className="font-mono text-xs">{identity.packetDigestShort ?? '—'}</code>
+        </Field>
+        <Field label="Replaced by">
+          {supersededBy ? (
+            <>
+              <Link
+                href={`/admin/research/${identity.supersededByReportId}/`}
+                className="font-mono text-xs underline"
+              >
+                {supersededBy}
+              </Link>
+              <span className="text-space-600"> · {stamp(identity.supersededAt)}</span>
+            </>
+          ) : (
+            'Not replaced — this is the current report for its run.'
+          )}
+        </Field>
+        <Field label="Replaces">
+          {replaces ? (
+            <Link
+              href={`/admin/research/${identity.replacesReportId}/`}
+              className="font-mono text-xs underline"
+            >
+              {replaces}
+            </Link>
+          ) : (
+            'Nothing — this is the run’s first report.'
+          )}
+        </Field>
+      </dl>
+    </section>
+  )
+}
+
 export default async function ResearchReportStatusPage({
   params,
 }: {
@@ -112,6 +205,19 @@ export default async function ResearchReportStatusPage({
     leaseExpiresAt: report.leaseExpiresAt,
     packetSha256: report.packetSha256,
     packetPreparedAt: report.packetPreparedAt,
+    supersededAt: report.supersededAt,
+  })
+
+  const identity = describeReportIdentity({
+    intakeState: report.intakeState,
+    quarantineReason: report.quarantineReason,
+    identityWarnings: report.identityWarnings,
+    supersededByReportId: report.supersededByReportId,
+    supersededAt: report.supersededAt,
+    replacesReportId: report.replacesReportId,
+    researchRunId: report.researchRunId,
+    contentSha256: report.contentSha256,
+    packetSha256: report.packetSha256,
   })
 
   // The packet is only read back for the path that needs it, and only when it is
@@ -150,7 +256,9 @@ export default async function ResearchReportStatusPage({
         </p>
       </header>
 
-      <section className="mt-10">
+      <Identity identity={identity} />
+
+      <section className="mt-12">
         <h2 className="text-xl">Report</h2>
         <dl className="mt-4 grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
           <Field label="Platform">
@@ -232,6 +340,11 @@ export default async function ResearchReportStatusPage({
         ) : null}
       </section>
 
+      <Notices
+        title="Raised while resolving this report’s identity"
+        items={identity.warnings}
+        tone={identity.blocked ? 'stop' : 'warn'}
+      />
       <Notices title="Held for repair" items={report.ingestionExceptions} tone="stop" />
       <Notices title="Packet warnings" items={report.packetWarnings} tone="warn" />
       <Notices title="Warnings carried with the result" items={report.ingestionWarnings} tone="warn" />

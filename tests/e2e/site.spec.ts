@@ -149,6 +149,13 @@ test.describe('the admin area is not reachable without signing in', () => {
     '/admin/platforms/11111111-1111-4111-8111-111111111111/publish/',
     '/admin/conflicts/',
     '/admin/conflicts/22222222-2222-4222-8222-222222222222/',
+    // The Persia knowledge release surface: generation and approval are what
+    // let an AI voice agent speak from approved evidence, and the export
+    // route is a route handler reachable by URL whether or not the page that
+    // links to it ever renders — same reasoning as the packet download above.
+    '/admin/voice/',
+    '/admin/voice/22222222-2222-4222-8222-222222222222/',
+    '/admin/voice/22222222-2222-4222-8222-222222222222/export/',
   ]) {
     test(`redirects ${urlPath} to sign-in`, async ({ page }) => {
       await page.goto(urlPath, { waitUntil: 'networkidle' })

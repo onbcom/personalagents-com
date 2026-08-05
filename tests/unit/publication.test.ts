@@ -33,12 +33,14 @@ vi.mock('../../src/lib/db', () => ({
 
 import {
   claimStaleness,
+  conflictStateToken,
   detectConflicts,
   isPublishable,
   publishableClaims,
   publicationSummary,
   resolveConflict,
   type ClaimPublicationCheck,
+  type ConflictState,
 } from '../../src/lib/evidence/publication'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
@@ -374,115 +376,279 @@ describe('detectConflicts', () => {
 // resolveConflict
 // ---------------------------------------------------------------------------
 
-describe('resolveConflict', () => {
-  function stubConflict(row: Record<string, unknown> | null) {
-    clientQuery.mockResolvedValueOnce({ rows: row ? [row] : [] })
+describe('conflictStateToken', () => {
+  function state(overrides: Partial<ConflictState> = {}): ConflictState {
+    return {
+      conflictId: 'conflict-1',
+      resolvedAt: null,
+      claims: [
+        {
+          id: 'claim-a',
+          reviewState: 'approved',
+          withdrawnAt: null,
+          updatedAt: new Date('2026-08-01T00:00:00Z'),
+        },
+        {
+          id: 'claim-b',
+          reviewState: 'approved',
+          withdrawnAt: null,
+          updatedAt: new Date('2026-08-02T00:00:00Z'),
+        },
+      ],
+      ...overrides,
+    }
   }
 
-  it('withdraws the losing claim rather than deleting it, and audits the resolution', async () => {
-    stubConflict({
-      id: 'conflict-1',
-      claim_a_id: 'claim-a',
-      claim_b_id: 'claim-b',
-      resolved_at: null,
-    })
-    clientQuery.mockResolvedValueOnce({ rows: [] }) // UPDATE claims
-    clientQuery.mockResolvedValueOnce({ rows: [] }) // UPDATE claim_conflicts
-    clientQuery.mockResolvedValueOnce({ rows: [] }) // INSERT audit_log
+  it('is a sha256 digest', () => {
+    expect(conflictStateToken(state())).toMatch(/^[0-9a-f]{64}$/)
+  })
 
-    await resolveConflict({
+  it('is stable for the same state, and independent of the order the claims arrive in', () => {
+    const forward = state()
+    const reversed = state({ claims: [...state().claims].reverse() })
+    expect(conflictStateToken(forward)).toBe(conflictStateToken(state()))
+    expect(conflictStateToken(reversed)).toBe(conflictStateToken(forward))
+  })
+
+  /**
+   * Each of these is a change an operator would have wanted to see before
+   * deciding. The token exists so that a decision taken against the previous
+   * state is refused rather than applied to a record that has moved.
+   */
+  it.each([
+    [
+      'a claim was withdrawn',
+      state({
+        claims: [
+          { ...state().claims[0]!, withdrawnAt: new Date('2026-08-03T00:00:00Z') },
+          state().claims[1]!,
+        ],
+      }),
+    ],
+    [
+      'a claim was re-reviewed',
+      state({
+        claims: [{ ...state().claims[0]!, reviewState: 'rejected' }, state().claims[1]!],
+      }),
+    ],
+    [
+      'a claim was edited',
+      state({
+        claims: [
+          { ...state().claims[0]!, updatedAt: new Date('2026-08-04T00:00:00Z') },
+          state().claims[1]!,
+        ],
+      }),
+    ],
+    ['the conflict was resolved', state({ resolvedAt: new Date('2026-08-03T00:00:00Z') })],
+  ])('changes when %s', (_label, changed) => {
+    expect(conflictStateToken(changed)).not.toBe(conflictStateToken(state()))
+  })
+})
+
+describe('resolveConflict', () => {
+  const CONFLICT = {
+    id: 'conflict-1',
+    claim_a_id: 'claim-a',
+    claim_b_id: 'claim-b',
+    resolved_at: null as Date | null,
+  }
+
+  const CLAIM_ROWS = [
+    {
+      id: 'claim-a',
+      review_state: 'approved',
+      withdrawn_at: null,
+      updated_at: new Date('2026-08-01T00:00:00Z'),
+    },
+    {
+      id: 'claim-b',
+      review_state: 'approved',
+      withdrawn_at: null,
+      updated_at: new Date('2026-08-02T00:00:00Z'),
+    },
+  ]
+
+  const CURRENT_TOKEN = conflictStateToken({
+    conflictId: CONFLICT.id,
+    resolvedAt: null,
+    claims: CLAIM_ROWS.map((row) => ({
+      id: row.id,
+      reviewState: row.review_state as 'approved',
+      withdrawnAt: row.withdrawn_at,
+      updatedAt: row.updated_at,
+    })),
+  })
+
+  /** The two reads the transaction makes before it decides anything. */
+  function stubReads(
+    conflict: Record<string, unknown> | null = CONFLICT,
+    claimRows: Record<string, unknown>[] = CLAIM_ROWS,
+  ) {
+    clientQuery.mockResolvedValueOnce({ rows: conflict ? [conflict] : [] })
+    clientQuery.mockResolvedValueOnce({ rows: claimRows })
+    // Everything after the reads is a write that returns nothing useful.
+    clientQuery.mockResolvedValue({ rows: [] })
+  }
+
+  function input(overrides: Record<string, unknown> = {}) {
+    return {
       conflictId: 'conflict-1',
-      resolvedBy: 'operator@example.com',
-      resolution: 'claim-b cited a stale pricing page; claim-a confirmed against vendor docs.',
-      withdrawClaimId: 'claim-b',
-    })
+      resolvedBy: '99999999-9999-4999-8999-999999999999',
+      resolution: 'claim-b cited a stale pricing page; claim-a matches the vendor docs.',
+      choice: 'withdraw_b' as const,
+      expectedStateToken: CURRENT_TOKEN,
+      ...overrides,
+    }
+  }
 
+  it('withdraws the side the choice names, rather than one named by the request', async () => {
+    stubReads()
+
+    const outcome = await resolveConflict(input({ choice: 'withdraw_b' }))
+
+    expect(outcome).toEqual({ withdrawnClaimId: 'claim-b' })
     const withdrawCall = clientQuery.mock.calls.find((call) =>
       String(call[0]).includes('UPDATE claims'),
     )
     expect(String(withdrawCall?.[0])).toContain('withdrawn_at = now()')
     expect(withdrawCall?.[1]).toEqual([
       'claim-b',
-      'claim-b cited a stale pricing page; claim-a confirmed against vendor docs.',
+      'claim-b cited a stale pricing page; claim-a matches the vendor docs.',
     ])
+  })
+
+  it('withdraws the other side when the choice names it', async () => {
+    stubReads()
+
+    const outcome = await resolveConflict(input({ choice: 'withdraw_a' }))
+
+    expect(outcome).toEqual({ withdrawnClaimId: 'claim-a' })
+    const withdrawCall = clientQuery.mock.calls.find((call) =>
+      String(call[0]).includes('UPDATE claims'),
+    )
+    expect(withdrawCall?.[1]?.[0]).toBe('claim-a')
+  })
+
+  it('never deletes a claim, and audits the resolution', async () => {
+    stubReads()
+
+    await resolveConflict(input())
 
     for (const call of clientQuery.mock.calls) {
       expect(String(call[0])).not.toContain('DELETE FROM claims')
     }
-
     const auditCall = clientQuery.mock.calls.find((call) =>
       String(call[0]).includes('INSERT INTO audit_log'),
     )
-    expect(auditCall).toBeDefined()
     expect(String(auditCall?.[0])).toContain("'claim_conflict.resolved'")
+    expect(String(auditCall?.[1]?.[2])).toContain('withdraw_b')
+  })
+
+  /**
+   * The load-bearing property of this whole unit. Closing a conflict is a
+   * statement that the disagreement has been dealt with; it is not a review
+   * decision about the surviving claim, and it is not a publication. A claim
+   * that was pending before the resolution is still pending after it, and
+   * reaches a public surface only by going through review like any other.
+   */
+  it('does not approve, review, or publish the surviving claim', async () => {
+    stubReads()
+
+    await resolveConflict(input({ choice: 'withdraw_b' }))
+
+    const writes = clientQuery.mock.calls
+      .map((call) => String(call[0]))
+      .filter((text) => /^\s*(UPDATE|INSERT|DELETE)/i.test(text.trim()))
+
+    for (const text of writes) {
+      expect(text).not.toMatch(/review_state\s*=/)
+      expect(text).not.toMatch(/reviewed_by\s*=/)
+      expect(text).not.toMatch(/UPDATE platforms/)
+      expect(text).not.toMatch(/profile_revisions/)
+      expect(text).not.toMatch(/profile_active_revisions/)
+    }
   })
 
   it('closes a conflict with no claim withdrawn when both sides remain valid', async () => {
-    stubConflict({
-      id: 'conflict-1',
-      claim_a_id: 'claim-a',
-      claim_b_id: 'claim-b',
-      resolved_at: null,
-    })
-    clientQuery.mockResolvedValueOnce({ rows: [] }) // UPDATE claim_conflicts
-    clientQuery.mockResolvedValueOnce({ rows: [] }) // INSERT audit_log
+    stubReads()
 
-    await resolveConflict({
-      conflictId: 'conflict-1',
-      resolvedBy: 'operator@example.com',
-      resolution: 'Both sourced correctly; retained as a known regional pricing difference.',
-    })
+    const outcome = await resolveConflict(
+      input({
+        choice: 'keep_both',
+        resolution: 'Both sourced correctly; a known regional pricing difference.',
+      }),
+    )
 
+    expect(outcome).toEqual({ withdrawnClaimId: null })
     for (const call of clientQuery.mock.calls) {
       expect(String(call[0])).not.toContain('UPDATE claims')
     }
   })
 
   it('refuses to resolve a conflict that is already resolved', async () => {
-    stubConflict({
-      id: 'conflict-1',
-      claim_a_id: 'claim-a',
-      claim_b_id: 'claim-b',
-      resolved_at: new Date('2026-08-01T00:00:00Z'),
-    })
+    stubReads({ ...CONFLICT, resolved_at: new Date('2026-08-01T00:00:00Z') })
 
-    await expect(
-      resolveConflict({
-        conflictId: 'conflict-1',
-        resolvedBy: 'operator@example.com',
-        resolution: 'x',
-      }),
-    ).rejects.toThrow(/already resolved/)
+    await expect(resolveConflict(input())).rejects.toThrow(/already resolved/)
+    // `SELECT … FOR UPDATE` is a read; what must not have happened is a write.
+    for (const call of clientQuery.mock.calls) {
+      expect(String(call[0]).trim()).toMatch(/^SELECT/i)
+    }
   })
 
   it('refuses to resolve a conflict that does not exist', async () => {
-    stubConflict(null)
+    stubReads(null, [])
 
-    await expect(
-      resolveConflict({
-        conflictId: 'missing',
-        resolvedBy: 'operator@example.com',
-        resolution: 'x',
-      }),
-    ).rejects.toThrow(/not found/)
+    await expect(resolveConflict(input({ conflictId: 'missing' }))).rejects.toThrow(
+      /not found/,
+    )
   })
 
-  it('refuses to withdraw a claim that is not part of the conflict', async () => {
-    stubConflict({
-      id: 'conflict-1',
-      claim_a_id: 'claim-a',
-      claim_b_id: 'claim-b',
-      resolved_at: null,
-    })
+  /**
+   * The operator decided against a version of the record that no longer
+   * exists — someone else withdrew a claim, re-reviewed one, or resolved the
+   * conflict between the page rendering and the form posting. Applying the
+   * decision anyway would attribute a judgement to evidence the operator never
+   * saw, so nothing is written at all.
+   */
+  it('refuses when the conflict changed after the page was rendered, and writes nothing', async () => {
+    stubReads(CONFLICT, [
+      { ...CLAIM_ROWS[0], withdrawn_at: new Date('2026-08-03T00:00:00Z') },
+      CLAIM_ROWS[1]!,
+    ])
 
-    await expect(
-      resolveConflict({
-        conflictId: 'conflict-1',
-        resolvedBy: 'operator@example.com',
-        resolution: 'x',
-        withdrawClaimId: 'claim-unrelated',
-      }),
-    ).rejects.toThrow(/not part of conflict/)
+    await expect(resolveConflict(input())).rejects.toThrow(/changed/i)
+
+    for (const call of clientQuery.mock.calls) {
+      expect(String(call[0]).trim()).toMatch(/^SELECT/i)
+    }
+  })
+
+  it('refuses when a claim behind the conflict can no longer be read', async () => {
+    stubReads(CONFLICT, [CLAIM_ROWS[0]!])
+
+    await expect(resolveConflict(input())).rejects.toThrow(/could not be found/i)
+    for (const call of clientQuery.mock.calls) {
+      expect(String(call[0]).trim()).toMatch(/^SELECT/i)
+    }
+  })
+
+  /**
+   * There is deliberately no test that a claim id from outside the conflict is
+   * rejected. `choice` names a *side*, and the side is resolved to a claim id
+   * from the conflict row inside the transaction, so a request cannot name a
+   * claim at all — the check that used to exist here has been replaced by
+   * making the input unrepresentable.
+   */
+  it('takes the claim ids from the conflict row, never from the request', async () => {
+    stubReads()
+
+    await resolveConflict(input({ choice: 'withdraw_a' }))
+
+    const withdrawCall = clientQuery.mock.calls.find((call) =>
+      String(call[0]).includes('UPDATE claims'),
+    )
+    expect(withdrawCall?.[1]?.[0]).toBe(CONFLICT.claim_a_id)
   })
 })
 

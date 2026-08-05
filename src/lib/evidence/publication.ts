@@ -29,6 +29,7 @@
  * 'model_output' as an allowed source_type fails the build instead of
  * silently reopening this hole.
  */
+import { createHash } from 'node:crypto'
 import { sql, sqlOne, transaction } from '../db'
 
 // ---------------------------------------------------------------------------
@@ -352,28 +353,113 @@ export async function detectConflicts(
 // Conflict resolution
 // ---------------------------------------------------------------------------
 
+export class ConflictError extends Error {
+  constructor(
+    message: string,
+    readonly code: 'not_found' | 'already_resolved' | 'stale',
+  ) {
+    super(message)
+    this.name = 'ConflictError'
+  }
+}
+
+/**
+ * What a resolution may decide.
+ *
+ * A choice names a *side* of the conflict, not a claim id. The side is turned
+ * into a claim id inside the transaction, from the conflict row itself, so a
+ * request cannot name a claim that has nothing to do with the conflict — that
+ * class of mistake is unrepresentable rather than validated against.
+ */
+export type ConflictResolutionChoice = 'withdraw_a' | 'withdraw_b' | 'keep_both'
+
+export type ConflictClaimState = {
+  id: string
+  reviewState: ReviewState
+  withdrawnAt: Date | null
+  updatedAt: Date
+}
+
+export type ConflictState = {
+  conflictId: string
+  resolvedAt: Date | null
+  claims: ConflictClaimState[]
+}
+
+/**
+ * A digest of everything about a conflict that an operator reads before
+ * deciding it.
+ *
+ * The resolution screen renders this token into its form and
+ * `resolveConflict` re-derives it inside the transaction. If the two differ,
+ * the record moved between the page being read and the form being posted —
+ * someone withdrew a claim, re-reviewed one, or resolved the conflict — and
+ * the decision is refused. This is the same drift refusal that guards
+ * publication in ../profile/revisions.ts, for the same reason: a judgement
+ * belongs to the evidence it was made against, and applying it to different
+ * evidence attributes to a person a decision they did not take.
+ *
+ * Claims are sorted by id so the token depends on the state and not on the
+ * order two rows happened to come back in.
+ */
+export function conflictStateToken(state: ConflictState): string {
+  const canonical = JSON.stringify({
+    conflictId: state.conflictId,
+    resolvedAt: state.resolvedAt?.toISOString() ?? null,
+    claims: [...state.claims]
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .map((claim) => [
+        claim.id,
+        claim.reviewState,
+        claim.withdrawnAt?.toISOString() ?? null,
+        claim.updatedAt.toISOString(),
+      ]),
+  })
+  return createHash('sha256').update(canonical).digest('hex')
+}
+
 export type ResolveConflictInput = {
   conflictId: string
+  /** The operator's user id — written to `claim_conflicts.resolved_by`. */
   resolvedBy: string
+  /** The stated reason. Also becomes the withdrawal reason on a losing claim. */
   resolution: string
-  /** One of the conflict's two claims, if the resolution is to withdraw it. */
-  withdrawClaimId?: string
+  choice: ConflictResolutionChoice
+  /** `conflictStateToken` as rendered into the form the operator decided from. */
+  expectedStateToken: string
+}
+
+export type ResolveConflictOutcome = {
+  /** The claim this resolution withdrew, or null when both were kept. */
+  withdrawnClaimId: string | null
 }
 
 /**
  * Closes an open conflict, optionally withdrawing the losing claim.
  *
- * A withdrawn claim is never deleted: `withdrawn_at`/`withdrawn_reason` are
- * set so the claim, its review history, and its source remain in the record
- * for audit — deleting it would erase the evidence that a conflict, and a
- * decision about it, ever existed. Everything happens in one transaction so a
- * reader never observes a conflict marked resolved while the losing claim is
- * still live, or vice versa.
+ * Three things this deliberately does not do:
+ *
+ *   1. It does not approve the surviving claim. Closing a conflict says the
+ *      disagreement has been dealt with; it is not a review decision. A claim
+ *      that was pending before is still pending after, and reaches a public
+ *      surface only by going through review like any other. Nothing here
+ *      writes `review_state`.
+ *   2. It does not publish. No platform status changes and no revision
+ *      pointer moves. What closing a conflict changes is that the publication
+ *      gate stops withholding the surviving claim — if, and only if, that
+ *      claim was already approved and its platform already published.
+ *   3. It does not delete. A withdrawn claim keeps its review history and its
+ *      source, because erasing it would erase the evidence that a conflict,
+ *      and a decision about it, ever existed.
+ *
+ * Everything happens in one transaction, and every refusal happens before the
+ * first write, so a refused resolution leaves both claims and the publication
+ * state exactly as they were.
  */
 export async function resolveConflict(
   input: ResolveConflictInput,
-): Promise<void> {
-  await transaction(async (client) => {
+): Promise<ResolveConflictOutcome> {
+  return transaction(async (client) => {
     const { rows } = await client.query<{
       id: string
       claim_a_id: string
@@ -388,27 +474,71 @@ export async function resolveConflict(
     )
     const conflict = rows[0]
     if (!conflict) {
-      throw new Error(`Conflict ${input.conflictId} not found.`)
+      throw new ConflictError(`Conflict ${input.conflictId} not found.`, 'not_found')
     }
     if (conflict.resolved_at) {
-      throw new Error(`Conflict ${input.conflictId} is already resolved.`)
-    }
-    if (
-      input.withdrawClaimId &&
-      input.withdrawClaimId !== conflict.claim_a_id &&
-      input.withdrawClaimId !== conflict.claim_b_id
-    ) {
-      throw new Error(
-        `Claim ${input.withdrawClaimId} is not part of conflict ${input.conflictId}.`,
+      throw new ConflictError(
+        `Conflict ${input.conflictId} is already resolved. Reload the page to see how it was decided.`,
+        'already_resolved',
       )
     }
 
-    if (input.withdrawClaimId) {
+    // Both claims are locked as well as read: the drift check below is only
+    // meaningful if nothing can change them between the check and the write.
+    const { rows: claimRows } = await client.query<{
+      id: string
+      review_state: ReviewState
+      withdrawn_at: Date | null
+      updated_at: Date
+    }>(
+      `SELECT id, review_state, withdrawn_at, updated_at
+         FROM claims
+        WHERE id = ANY($1::uuid[])
+        ORDER BY id
+        FOR UPDATE`,
+      [[conflict.claim_a_id, conflict.claim_b_id]],
+    )
+
+    if (claimRows.length !== 2) {
+      throw new ConflictError(
+        `One of the claims behind conflict ${input.conflictId} could not be found, so there is nothing to decide between.`,
+        'not_found',
+      )
+    }
+
+    const currentToken = conflictStateToken({
+      conflictId: conflict.id,
+      resolvedAt: conflict.resolved_at,
+      claims: claimRows.map((row) => ({
+        id: row.id,
+        reviewState: row.review_state,
+        withdrawnAt: row.withdrawn_at,
+        updatedAt: row.updated_at,
+      })),
+    })
+
+    if (currentToken !== input.expectedStateToken) {
+      throw new ConflictError(
+        'This conflict changed after the page you decided from was loaded — a claim was ' +
+          'withdrawn, re-reviewed, or edited. Nothing has been written. Reload the page and ' +
+          'read the current evidence before deciding.',
+        'stale',
+      )
+    }
+
+    const withdrawnClaimId =
+      input.choice === 'withdraw_a'
+        ? conflict.claim_a_id
+        : input.choice === 'withdraw_b'
+          ? conflict.claim_b_id
+          : null
+
+    if (withdrawnClaimId) {
       await client.query(
         `UPDATE claims
             SET withdrawn_at = now(), withdrawn_reason = $2, updated_at = now()
           WHERE id = $1`,
-        [input.withdrawClaimId, input.resolution],
+        [withdrawnClaimId, input.resolution],
       )
     }
 
@@ -426,11 +556,17 @@ export async function resolveConflict(
         input.resolvedBy,
         input.conflictId,
         JSON.stringify({
+          choice: input.choice,
           resolution: input.resolution,
-          withdrawnClaimId: input.withdrawClaimId ?? null,
+          withdrawnClaimId,
+          claimAId: conflict.claim_a_id,
+          claimBId: conflict.claim_b_id,
+          stateToken: input.expectedStateToken,
         }),
       ],
     )
+
+    return { withdrawnClaimId }
   })
 }
 

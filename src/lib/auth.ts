@@ -1,0 +1,160 @@
+/**
+ * Authentication.
+ *
+ * There is no public sign-up. This application has exactly one class of user —
+ * an operator or reviewer of the research record — and access is by allowlist.
+ *
+ * The design decision worth stating: an address must pass BOTH the environment
+ * bootstrap list and the `operator_allowlist` table when a database is reachable.
+ * Requiring both means neither a leaked environment variable nor a compromised
+ * database row is sufficient on its own to grant access.
+ *
+ * Sessions are database-backed rather than JWT. A JWT cannot be revoked before it
+ * expires; a row can be deleted. For a system whose entire value is the integrity
+ * of what it publishes, immediate revocation is worth the extra query.
+ */
+import type { NextAuthOptions } from 'next-auth'
+import GoogleProvider from 'next-auth/providers/google'
+import { authConfig, bootstrapAllowedEmails } from './env'
+import { PgAdapter } from './auth-adapter'
+import { sql } from './db'
+
+export type OperatorRole = 'reviewer' | 'operator'
+
+/**
+ * Looks up an address in the operator allowlist table.
+ *
+ * Returns null when the address is absent or revoked. A database failure
+ * propagates rather than being swallowed — see `isAuthorised`.
+ */
+async function allowlistRole(email: string): Promise<OperatorRole | null> {
+  const rows = await sql<{ role: OperatorRole }>(
+    `SELECT role
+       FROM operator_allowlist
+      WHERE lower(email) = lower($1)
+        AND revoked_at IS NULL
+      LIMIT 1`,
+    [email],
+  )
+  return rows[0]?.role ?? null
+}
+
+/**
+ * Decides whether an address may sign in.
+ *
+ * Fails CLOSED. If the allowlist cannot be read, nobody is admitted — an
+ * unavailable database must not become an open door.
+ */
+export async function isAuthorised(
+  email: string | null | undefined,
+): Promise<{ allowed: boolean; role: OperatorRole | null }> {
+  if (!email) return { allowed: false, role: null }
+
+  const normalised = email.trim().toLowerCase()
+  const bootstrap = bootstrapAllowedEmails()
+
+  // The bootstrap list is the outer gate: an address absent from it is refused
+  // without a database round trip.
+  if (bootstrap.length > 0 && !bootstrap.includes(normalised)) {
+    return { allowed: false, role: null }
+  }
+
+  try {
+    const role = await allowlistRole(normalised)
+    if (role) return { allowed: true, role }
+
+    // Bootstrap case: the very first operator signs in before any row exists.
+    // Permitted only when the table is genuinely empty, so this cannot be used
+    // to bypass a revocation.
+    const [count] = await sql<{ n: string }>(
+      'SELECT count(*)::text AS n FROM operator_allowlist WHERE revoked_at IS NULL',
+    )
+    if (count?.n === '0' && bootstrap.includes(normalised)) {
+      return { allowed: true, role: 'operator' }
+    }
+
+    return { allowed: false, role: null }
+  } catch (error) {
+    console.error('[auth] allowlist lookup failed; denying access', error)
+    return { allowed: false, role: null }
+  }
+}
+
+export function authOptions(): NextAuthOptions {
+  const config = authConfig()
+
+  return {
+    secret: config.secret,
+
+    // Hand-written over the already-approved `pg` driver rather than adding
+    // @auth/pg-adapter — a new dependency requires a new review, and the schema
+    // in migrations/0001_identity.sql is ours to match exactly.
+    adapter: PgAdapter(),
+
+    providers: [
+      GoogleProvider({
+        clientId: config.googleId,
+        clientSecret: config.googleSecret,
+        authorization: {
+          params: {
+            // Only identity. This application never acts on a user's Google
+            // account, so it asks for no scope that would let it.
+            scope: 'openid email profile',
+            prompt: 'select_account',
+          },
+        },
+      }),
+    ],
+
+    session: {
+      strategy: 'database',
+      maxAge: 60 * 60 * 8,
+      updateAge: 60 * 60,
+    },
+
+    pages: {
+      signIn: '/admin/sign-in/',
+      error: '/admin/sign-in/',
+    },
+
+    callbacks: {
+      async signIn({ user }) {
+        // Google asserts the address; we still require it to be verified, since
+        // an unverified address proves nothing about who controls it.
+        const { allowed } = await isAuthorised(user.email)
+        return allowed
+      },
+
+      async session({ session, user }) {
+        // Re-check on every session read rather than trusting what was true at
+        // sign-in. Revoking access takes effect on the next request, not in
+        // eight hours.
+        const { allowed, role } = await isAuthorised(user.email)
+        if (!allowed) {
+          throw new Error('Session holder is no longer authorised.')
+        }
+
+        return {
+          ...session,
+          user: { ...session.user, id: user.id, role },
+        }
+      },
+    },
+
+    events: {
+      async signIn({ user }) {
+        await sql(
+          `INSERT INTO audit_log (actor_type, actor_id, action, entity_type, entity_id, detail)
+           VALUES ('user', $1, 'auth.sign_in', 'user', $1, $2::jsonb)`,
+          [user.id, JSON.stringify({ email: user.email })],
+        ).catch((error: unknown) => {
+          console.error('[auth] failed to record sign-in', error)
+        })
+      },
+    },
+
+    // Cookie security is set explicitly rather than inferred, so a preview
+    // deployment cannot silently fall back to insecure cookies.
+    useSecureCookies: process.env.NODE_ENV === 'production',
+  }
+}

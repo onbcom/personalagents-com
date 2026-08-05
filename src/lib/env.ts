@@ -1,0 +1,171 @@
+/**
+ * Server-side environment access.
+ *
+ * Two rules this module exists to enforce:
+ *
+ *   1. Nothing here may be imported into a client component. Every value is a
+ *      server secret or a server-only setting. Client-visible configuration uses
+ *      NEXT_PUBLIC_ vars read directly at the call site.
+ *   2. Validation happens at first use, not at import. Next builds this project
+ *      without a database, R2 credentials, or an auth secret present, and a
+ *      module-level throw would turn a missing optional integration into a
+ *      broken build.
+ *
+ * Note what is deliberately absent: there is no model-provider API key here, and
+ * adding one is a governance violation. See
+ * IMPLEMENTATION-AMENDMENT-2026-08-05.md.
+ */
+import { z } from 'zod'
+
+class MissingConfigError extends Error {
+  readonly code = 'missing_config'
+
+  constructor(names: string[]) {
+    super(
+      `Missing required environment variable(s): ${names.join(', ')}. See .env.example.`,
+    )
+    this.name = 'MissingConfigError'
+  }
+}
+
+function require_(names: string[]): Record<string, string> {
+  const missing: string[] = []
+  const out: Record<string, string> = {}
+
+  for (const name of names) {
+    const value = process.env[name]
+    if (!value) missing.push(name)
+    else out[name] = value
+  }
+
+  if (missing.length > 0) throw new MissingConfigError(missing)
+  return out
+}
+
+/** Parses a positive-integer env var, falling back when unset or malformed. */
+function intEnv(name: string, fallback: number): number {
+  const raw = process.env[name]
+  if (!raw) return fallback
+  const parsed = Number.parseInt(raw, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
+}
+
+// ---------------------------------------------------------------------------
+// Model runtime
+// ---------------------------------------------------------------------------
+
+export const ModelRuntimeMode = z.enum(['hermes_job', 'manual'])
+export type ModelRuntimeMode = z.infer<typeof ModelRuntimeMode>
+
+/**
+ * The only two permitted processing modes.
+ *
+ * `hermes_job` — work is queued for the Hermes CEO profile to lease.
+ * `manual`     — work is exported for an operator and the result pasted back.
+ *
+ * Both are asynchronous and neither calls a metered model API. An unrecognised
+ * value fails closed to `manual` rather than defaulting to something automatic.
+ */
+export function modelRuntimeMode(): ModelRuntimeMode {
+  const parsed = ModelRuntimeMode.safeParse(process.env.MODEL_RUNTIME_MODE)
+  return parsed.success ? parsed.data : 'manual'
+}
+
+export function hermesWorkerId(): string {
+  return process.env.HERMES_WORKER_ID ?? 'unassigned'
+}
+
+/** Job leases are capped at one hour so a stuck worker cannot hold work forever. */
+export function jobLeaseSeconds(): number {
+  return Math.min(intEnv('JOB_LEASE_SECONDS', 900), 3600)
+}
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+
+export function authConfig(): {
+  secret: string
+  googleId: string
+  googleSecret: string
+} {
+  const env = require_(['AUTH_SECRET', 'AUTH_GOOGLE_ID', 'AUTH_GOOGLE_SECRET'])
+  return {
+    secret: env.AUTH_SECRET as string,
+    googleId: env.AUTH_GOOGLE_ID as string,
+    googleSecret: env.AUTH_GOOGLE_SECRET as string,
+  }
+}
+
+/**
+ * Emergency/bootstrap allowlist from the environment.
+ *
+ * The authoritative allowlist is the `operator_allowlist` table. This exists so
+ * the first operator can sign in before any row exists, and so access can be cut
+ * by changing an environment variable if the database is unreachable. An address
+ * must satisfy BOTH lists in production — see src/lib/auth.ts.
+ */
+export function bootstrapAllowedEmails(): string[] {
+  return (process.env.ADMIN_ALLOWED_EMAILS ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+// ---------------------------------------------------------------------------
+// Abuse controls
+// ---------------------------------------------------------------------------
+
+/**
+ * Salt for hashing client identifiers before they are stored for rate limiting.
+ *
+ * Storing a raw IP address turns a rate-limit table into a visitor log. Hashing
+ * with a server-held salt keeps the limiter working while making the stored
+ * value useless to anyone who reads the table.
+ */
+export function rateLimitSalt(): string {
+  const salt = process.env.RATE_LIMIT_HASH_SALT
+  if (!salt) throw new MissingConfigError(['RATE_LIMIT_HASH_SALT'])
+  return salt
+}
+
+export function turnstileSecret(): string | null {
+  return process.env.TURNSTILE_SECRET_KEY ?? null
+}
+
+// ---------------------------------------------------------------------------
+// Outbound fetching
+// ---------------------------------------------------------------------------
+
+/** Hard ceiling on any fetched source document, to bound memory and cost. */
+export function maxFetchBytes(): number {
+  return intEnv('MAX_FETCH_BYTES', 10 * 1024 * 1024)
+}
+
+export function sourceFetchUserAgent(): string {
+  return (
+    process.env.SOURCE_FETCH_USER_AGENT ??
+    'PersonalAgentsBot/1.0 (+https://personalagents.com/methodology/)'
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Voice
+// ---------------------------------------------------------------------------
+
+/**
+ * Voice is off unless explicitly enabled AND fully configured.
+ *
+ * The amendment requires voice to stay disabled until its gates pass, so this
+ * returns false on anything other than an exact opt-in with credentials present.
+ */
+export function voiceEnabled(): boolean {
+  if (process.env.NEXT_PUBLIC_VOICE_ENABLED !== 'true') return false
+  return Boolean(
+    process.env.ORAVOICE_API_KEY &&
+      process.env.ORAVOICE_AGENT_ID &&
+      process.env.ORAVOICE_WEBHOOK_SECRET,
+  )
+}
+
+export { MissingConfigError }

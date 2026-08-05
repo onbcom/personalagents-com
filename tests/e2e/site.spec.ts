@@ -122,7 +122,17 @@ test.describe('accessibility', () => {
 })
 
 test.describe('the admin area is not reachable without signing in', () => {
-  for (const urlPath of ['/admin/', '/admin/claims/']) {
+  // The publication review screen is included deliberately. It is the one admin
+  // route that can put a page on the public web, and it is reached by a
+  // parameterised path — a guard covering the static routes but not the dynamic
+  // one would leave the highest-consequence screen unverified. The uuid need not
+  // exist: an anonymous request must be turned away before anything is read, so
+  // a redirect is the only correct answer either way.
+  for (const urlPath of [
+    '/admin/',
+    '/admin/claims/',
+    '/admin/platforms/11111111-1111-4111-8111-111111111111/publish/',
+  ]) {
     test(`redirects ${urlPath} to sign-in`, async ({ page }) => {
       await page.goto(urlPath, { waitUntil: 'networkidle' })
       expect(new URL(page.url()).pathname).toBe('/admin/sign-in/')

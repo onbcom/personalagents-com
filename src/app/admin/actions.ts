@@ -24,6 +24,17 @@ import {
   withdrawClaim,
 } from '@/lib/evidence/review'
 import { submitJobResult } from '@/lib/model-runtime/queue'
+import {
+  createProfileRevision,
+  publishProfileRevision,
+  rollbackProfile,
+} from '@/lib/profile/revisions'
+import {
+  matchesPublishConfirmation,
+  platformSlugById,
+  publishConfirmationHint,
+  publishConfirmationTarget,
+} from '@/lib/profile/publish-review'
 
 export type ActionState = { ok: boolean; message: string }
 
@@ -171,5 +182,141 @@ export async function setPlatformStatusAction(
     return { ok: true, message: `Platform is now ${status}.` }
   } catch (error) {
     return toMessage(error, 'Could not change the platform status.')
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Publication
+// ---------------------------------------------------------------------------
+
+/**
+ * Refreshes the surfaces a publication or reversal changes.
+ *
+ * Called only after the pointer has already moved, and deliberately tolerant of
+ * failure: a cache hint that could not be issued is not a reason to tell an
+ * operator that a publication which did happen did not.
+ */
+function revalidatePublicSurfaces(slug: string | null): void {
+  try {
+    if (slug) revalidatePath(`/agents/${slug}/`)
+    revalidatePath('/directory/')
+    revalidatePath('/sitemap.xml')
+    revalidatePath('/admin/')
+  } catch (error) {
+    console.error('[admin action] revalidation failed after a pointer change', error)
+  }
+}
+
+/**
+ * Builds a draft revision from a platform's currently publishable claims.
+ *
+ * Publishes nothing. `createProfileRevision` always produces a draft, because
+ * creating and activating in one step would let a profile reach the public
+ * without a person having read it — which is the thing this pipeline exists to
+ * prevent — so the message here must not imply otherwise.
+ */
+export async function createProfileRevisionAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const operator = await requirePublisher()
+    const platformId = Uuid.parse(form.get('platformId'))
+
+    const outcome = await createProfileRevision({ platformId, actorId: operator.id })
+    revalidatePath('/admin/')
+    return {
+      ok: true,
+      message:
+        `Draft revision built from ${outcome.document.claimIds.length} approved claim(s) ` +
+        `(claim set ${outcome.claimSetSha256.slice(0, 12)}…). Nothing is live yet — review it below.`,
+    }
+  } catch (error) {
+    return toMessage(error, 'Could not build the draft revision.')
+  }
+}
+
+/**
+ * Approves a draft and makes it the version the public sees.
+ *
+ * The confirmation is checked here, before `publishProfileRevision` is entered,
+ * because that function is where the active pointer moves. Everything this
+ * action can refuse — an unauthorised caller, an unparseable id, a revision
+ * whose platform cannot be read, a confirmation that does not match — is
+ * therefore refused without the site having changed at all.
+ *
+ * The expected confirmation is read from the revision rather than from the
+ * form. A posted expectation would be a question travelling with its own
+ * answer, which is not a confirmation of anything.
+ */
+export async function publishProfileRevisionAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const operator = await requirePublisher()
+    const revisionId = Uuid.parse(form.get('revisionId'))
+    const confirmation = z.string().max(200).parse(form.get('confirmation') ?? '')
+    const note = z.string().trim().max(2000).optional().parse(form.get('note') ?? undefined)
+
+    const target = await publishConfirmationTarget(revisionId)
+    if (!target) {
+      return { ok: false, message: 'That revision does not exist.' }
+    }
+
+    if (!matchesPublishConfirmation(confirmation, target.platformSlug)) {
+      return {
+        ok: false,
+        message: `Not published — the confirmation did not match. ${publishConfirmationHint(target.platformSlug)}`,
+      }
+    }
+
+    await publishProfileRevision({ revisionId, approverId: operator.id, note })
+    revalidatePublicSurfaces(target.platformSlug)
+    return {
+      ok: true,
+      message: `Published. /agents/${target.platformSlug}/ now serves this revision.`,
+    }
+  } catch (error) {
+    return toMessage(error, 'Could not publish the revision.')
+  }
+}
+
+/**
+ * Returns a platform's public profile to the revision it replaced.
+ *
+ * A reason is required rather than optional: the corrections record has to be
+ * able to say why the site stopped saying something, and a reversal with no
+ * stated cause is indistinguishable from an accident.
+ */
+export async function rollbackProfileAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const operator = await requirePublisher()
+    const platformId = Uuid.parse(form.get('platformId'))
+    const reason = Reason.parse(form.get('reason'))
+
+    const outcome = await rollbackProfile({ platformId, actorId: operator.id, reason })
+
+    // The pointer has moved. From here, nothing may turn a success into a
+    // failure — the slug read is only for addressing the cache.
+    let slug: string | null = null
+    try {
+      slug = await platformSlugById(platformId)
+    } catch (error) {
+      console.error('[admin action] could not read the slug for revalidation', error)
+    }
+    revalidatePublicSurfaces(slug)
+
+    return {
+      ok: true,
+      message:
+        `Rolled back to revision ${outcome.restoredRevisionId.slice(0, 8)}…. ` +
+        'The withdrawn revision remains in the record.',
+    }
+  } catch (error) {
+    return toMessage(error, 'Could not roll the profile back.')
   }
 }

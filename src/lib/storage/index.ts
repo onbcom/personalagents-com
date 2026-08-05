@@ -24,6 +24,7 @@ import { R2StorageAdapter } from './r2'
 import type { StorageAdapter } from './types'
 
 let memoizedAdapter: StorageAdapter | undefined
+let memoizedReportAdapter: StorageAdapter | undefined
 
 /**
  * Returns the shared storage adapter, constructing it on first use.
@@ -41,4 +42,20 @@ export function getStorage(): StorageAdapter {
     memoizedAdapter = new R2StorageAdapter('SOURCE_SNAPSHOT_BUCKET')
   }
   return memoizedAdapter
+}
+
+/**
+ * Returns the adapter for submitted Deep Research reports.
+ *
+ * A separate bucket from the snapshot store, and separate for a reason: a
+ * snapshot is the evidence behind a published sentence, while a report is raw
+ * unverified material an operator pasted in. Keeping them apart means a
+ * retention or access change to one cannot silently apply to the other, and the
+ * report bucket can be scoped tighter — nothing public ever reads from it.
+ */
+export function getReportStorage(): StorageAdapter {
+  if (!memoizedReportAdapter) {
+    memoizedReportAdapter = new R2StorageAdapter('RESEARCH_REPORT_BUCKET')
+  }
+  return memoizedReportAdapter
 }

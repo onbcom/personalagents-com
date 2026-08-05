@@ -142,6 +142,18 @@ export function maxFetchBytes(): number {
   return intEnv('MAX_FETCH_BYTES', 10 * 1024 * 1024)
 }
 
+/**
+ * Ceiling on a Deep Research report submitted through the admin request body.
+ *
+ * Deliberately much smaller than `maxFetchBytes()`: SPEC.md §8.3 requires large
+ * reports to go directly to private storage through a presigned URL rather than
+ * through a Netlify request body, and that path is not built yet. This cap is
+ * what makes the missing path a clear refusal instead of a truncated upload.
+ */
+export function maxReportBytes(): number {
+  return intEnv('MAX_REPORT_BYTES', 4 * 1024 * 1024)
+}
+
 export function sourceFetchUserAgent(): string {
   return (
     process.env.SOURCE_FETCH_USER_AGENT ??

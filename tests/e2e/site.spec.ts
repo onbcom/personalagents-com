@@ -136,6 +136,9 @@ test.describe('the admin area is not reachable without signing in', () => {
   for (const urlPath of [
     '/admin/',
     '/admin/claims/',
+    // Intake is where unverified research enters the system; an unauthenticated
+    // POST to it would be the cheapest way to put unsourced material in the queue.
+    '/admin/research/new/',
     '/admin/platforms/11111111-1111-4111-8111-111111111111/publish/',
     '/admin/conflicts/',
     '/admin/conflicts/22222222-2222-4222-8222-222222222222/',

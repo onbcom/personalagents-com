@@ -1,0 +1,197 @@
+{
+  "contract_version": 1,
+  "frozen_at": "2026-08-05",
+  "source_inventory": ".backup/live-site/2026-08-04/inventory.json (campaign repo)",
+  "baseline_commit": "88ee5325c2d288df31a07c114305d0ec1a67004d",
+  "netlify_published_deploy": "69ad4ab86e54f337bfd2e0c2",
+  "netlify_site_id": "c4e9cc2e-c997-4ad1-b6d3-dc8b508f10aa",
+  "rules": {
+    "canonical_form": "trailing_slash",
+    "non_trailing_slash_must": "redirect_308_to_trailing_slash",
+    "every_path_must_resolve": true,
+    "note": "Titles/descriptions below are the PRE-REBUILD live values, recorded for diff evidence only. They are NOT a requirement to reproduce unsupported claims; copy that violates the evidence model must be replaced."
+  },
+  "paths": [
+    {
+      "path": "/",
+      "prior_status": 200,
+      "prior_title": "PersonalAgents.com | The Era of Personal AI Agents",
+      "prior_canonical": "https://personalagents.com/",
+      "prior_sha256": "14f2d547f0942619a8dcafdf2de54ef31dd21e635154c38ffd23181687dcfb9d",
+      "archived_as": "pages/index.html"
+    },
+    {
+      "path": "/articles/",
+      "prior_status": 200,
+      "prior_title": "AI Agent Articles &amp; Guides | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/articles/",
+      "prior_sha256": "57b400a987f31b7ed655ccafe018016797e41c868fa33a9dbdfd714b9848d660",
+      "archived_as": "pages/articles.html"
+    },
+    {
+      "path": "/articles/ai-agents-vs-chatbots/",
+      "prior_status": 200,
+      "prior_title": "AI Agents vs Chatbots: What&#39;s the Real Difference in 2026? | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/articles/ai-agents-vs-chatbots/",
+      "prior_sha256": "e2626634dacc9c27b4389fad7c4667d69c1e5a55069e0c98b21af73cb847f498",
+      "archived_as": "pages/articles__ai-agents-vs-chatbots.html"
+    },
+    {
+      "path": "/articles/best-ai-agent-platforms-2026/",
+      "prior_status": 200,
+      "prior_title": "The Best AI Agent Platforms of 2026: Ranked and Reviewed | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/articles/best-ai-agent-platforms-2026/",
+      "prior_sha256": "9582ec4ff9fae329024cef323fd09a0a218b72ce4188424d2e17b624c6370121",
+      "archived_as": "pages/articles__best-ai-agent-platforms-2026.html"
+    },
+    {
+      "path": "/articles/how-to-set-up-your-first-ai-agent/",
+      "prior_status": 200,
+      "prior_title": "How to Set Up Your First Personal AI Agent (Step-by-Step) | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/articles/how-to-set-up-your-first-ai-agent/",
+      "prior_sha256": "d50f543b7e757575c52221d682c8343a9defa7c6a2d48f1efbdcee5b06bcc44d",
+      "archived_as": "pages/articles__how-to-set-up-your-first-ai-agent.html"
+    },
+    {
+      "path": "/articles/privacy-first-ai-agents-2026/",
+      "prior_status": 200,
+      "prior_title": "The Privacy-First AI Agent: How to Keep Your Data Safe in 2026 | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/articles/privacy-first-ai-agents-2026/",
+      "prior_sha256": "0a2852a46a936c196f4d649300f0f1e2d3c0f236d42f382f91150f1f49c9cf2c",
+      "archived_as": "pages/articles__privacy-first-ai-agents-2026.html"
+    },
+    {
+      "path": "/articles/what-are-personal-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "What Are Personal AI Agents? A Complete Guide for 2026 | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/articles/what-are-personal-ai-agents/",
+      "prior_sha256": "0b006fd70563a54044f9b0ce97703947deefb0505644f6c33c15c4c56bcb8a63",
+      "archived_as": "pages/articles__what-are-personal-ai-agents.html"
+    },
+    {
+      "path": "/directory/",
+      "prior_status": 200,
+      "prior_title": "2026 AI Agent Directory | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/directory/",
+      "prior_sha256": "b564e4b8b6800f0d147179d0818bfd4ae19eb766b537c226a807bc5ff1ec6210",
+      "archived_as": "pages/directory.html"
+    },
+    {
+      "path": "/for/content-creators-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "AI Agents for Content Creators — 2026 Guide | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/for/content-creators-ai-agents/",
+      "prior_sha256": "e66201502990357c3d6801b77b004e85f62332412f308cdfc68f1e576b29a293",
+      "archived_as": "pages/for__content-creators-ai-agents.html"
+    },
+    {
+      "path": "/for/digital-nomads-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "AI Agents for Digital Nomads — 2026 Guide | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/for/digital-nomads-ai-agents/",
+      "prior_sha256": "61c19edc4bdb4249398eff8757460e05ca9832e851425e1f78816c222c8ce9a5",
+      "archived_as": "pages/for__digital-nomads-ai-agents.html"
+    },
+    {
+      "path": "/for/ecommerce-managers-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "AI Agents for E-commerce Managers — 2026 Guide | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/for/ecommerce-managers-ai-agents/",
+      "prior_sha256": "4a70218e63ff64a285eabab65e575e1e61a72a6b2d888687b2188639c9b95e50",
+      "archived_as": "pages/for__ecommerce-managers-ai-agents.html"
+    },
+    {
+      "path": "/for/executive-assistants-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "AI Agents for Executive Assistants — 2026 Guide | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/for/executive-assistants-ai-agents/",
+      "prior_sha256": "c3690b428c0ec2f1e4531fe152f07663ce009576d22312d24834e63396fe58f7",
+      "archived_as": "pages/for__executive-assistants-ai-agents.html"
+    },
+    {
+      "path": "/for/financial-planners-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "AI Agents for Financial Planners — 2026 Guide | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/for/financial-planners-ai-agents/",
+      "prior_sha256": "282485e76c85b2e1cf3d8ea0e9711feba6e178b2437ada7393c1522ec6be926c",
+      "archived_as": "pages/for__financial-planners-ai-agents.html"
+    },
+    {
+      "path": "/for/healthcare-admins-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "AI Agents for Healthcare Admins — 2026 Guide | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/for/healthcare-admins-ai-agents/",
+      "prior_sha256": "abe7bdb4f5f180a0ddebe3518118d925c07ba38897f96f9f8485b3d3ce1735b6",
+      "archived_as": "pages/for__healthcare-admins-ai-agents.html"
+    },
+    {
+      "path": "/for/real-estate-agents-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "AI Agents for Real Estate Agents — 2026 Guide | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/for/real-estate-agents-ai-agents/",
+      "prior_sha256": "909db013195ba348aafcce5ab60a329cf7fe6648ba7c8b4f46255d4c5f796cee",
+      "archived_as": "pages/for__real-estate-agents-ai-agents.html"
+    },
+    {
+      "path": "/for/research-scientists-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "AI Agents for Research Scientists — 2026 Guide | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/for/research-scientists-ai-agents/",
+      "prior_sha256": "1bad177854a91f33701b061ce381deed97a13c908e7942481680b2a802b130e6",
+      "archived_as": "pages/for__research-scientists-ai-agents.html"
+    },
+    {
+      "path": "/for/software-engineers-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "AI Agents for Software Engineers — 2026 Guide | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/for/software-engineers-ai-agents/",
+      "prior_sha256": "7bdb30034815c4506baa955a7f919a45b7dff8a0694af332bc769beeb5cabf6a",
+      "archived_as": "pages/for__software-engineers-ai-agents.html"
+    },
+    {
+      "path": "/for/students-ai-agents/",
+      "prior_status": 200,
+      "prior_title": "AI Agents for Students — 2026 Guide | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/for/students-ai-agents/",
+      "prior_sha256": "007bf165167d5df54e63f666c01a21c6aa518f8df0544eb247e9d206e7830b54",
+      "archived_as": "pages/for__students-ai-agents.html"
+    },
+    {
+      "path": "/newsletter/",
+      "prior_status": 200,
+      "prior_title": "Agent Insight Newsletter | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/newsletter/",
+      "prior_sha256": "dc6a227be755861e7ad4ee55d863cb4cc12cff37e153155be6f318c9a47bd6a9",
+      "archived_as": "pages/newsletter.html"
+    },
+    {
+      "path": "/quiz/",
+      "prior_status": 200,
+      "prior_title": "Agent Readiness Quiz | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/quiz/",
+      "prior_sha256": "0a8fa79421d769bb473f1deb6d7a6cf6178389e73d0a1a525e84928c3e83359a",
+      "archived_as": "pages/quiz.html"
+    },
+    {
+      "path": "/use-cases/",
+      "prior_status": 200,
+      "prior_title": "AI Agent Use Cases by Persona | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/use-cases/",
+      "prior_sha256": "3e5b454c3b13fbb54e733e2cf46460ccb38010e24f360049369c32457a9b82be",
+      "archived_as": "pages/use-cases.html"
+    },
+    {
+      "path": "/what-is-an-agent/",
+      "prior_status": 200,
+      "prior_title": "What Is a Personal AI Agent? | PersonalAgents.com",
+      "prior_canonical": "https://personalagents.com/what-is-an-agent/",
+      "prior_sha256": "03696c747b708e08c89f06d90210ec639c5105d2c558492068ad013e697c0e1a",
+      "archived_as": "pages/what-is-an-agent.html"
+    }
+  ],
+  "known_defects_not_to_reproduce": [
+    "robots.txt returned 404 - rebuild MUST serve robots.txt",
+    "/sitemap.xml returned 404; only /sitemap-index.xml existed - rebuild MUST serve /sitemap.xml",
+    "/for/architects-ai-agents returned 404 while linked internally - rebuild must not emit dead internal links"
+  ]
+}

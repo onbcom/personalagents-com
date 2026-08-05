@@ -5,7 +5,7 @@
  * the rebuild. Losing one is an SEO regression that is invisible until traffic
  * drops, so it is asserted here rather than trusted to review.
  */
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { servedPaths } from './routes'
@@ -53,6 +53,30 @@ describe('defects the rebuild must fix', () => {
 
   it('does not resurrect the 404ing architects persona', () => {
     expect(servedPaths().has('/for/architects-ai-agents/')).toBe(false)
+  })
+})
+
+describe('dynamic segments are expanded per route, not per segment name', () => {
+  const served = [...servedPaths()]
+
+  it('does not expand /agents/[slug] with the article slugs', () => {
+    // Both routes use the segment name [slug]. Before the expansion became
+    // prefix-aware, adding /agents/[slug]/ silently asserted that
+    // /agents/ai-agents-vs-chatbots/ was a served path.
+    expect(served.filter((p) => p.startsWith('/agents/'))).toEqual([])
+  })
+
+  it('still expands /articles/[slug] and /for/[persona]', () => {
+    expect(served).toContain('/articles/ai-agents-vs-chatbots/')
+    expect(served).toContain('/for/students-ai-agents/')
+  })
+
+  it('has a public profile route to serve at all', () => {
+    // The route is unenumerable, so no other assertion in this file would
+    // notice it being deleted.
+    expect(
+      existsSync(path.join(REPO_ROOT, 'src/app/agents/[slug]/page.tsx')),
+    ).toBe(true)
   })
 })
 

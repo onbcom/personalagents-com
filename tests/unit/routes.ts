@@ -27,8 +27,36 @@ function isNonPublic(prefix: string): boolean {
   )
 }
 
+/**
+ * Public routes whose dynamic segment cannot be enumerated from the source
+ * tree, with the reason each one cannot.
+ *
+ * Keyed by the parent prefix rather than the segment name, because `[slug]`
+ * now means two different things: an article file on disk under /articles, and
+ * a platform slug under /agents that exists only as a database row. Matching on
+ * the segment name alone would have quietly expanded /agents/[slug] into the
+ * list of article slugs and asserted that /agents/ai-agents-vs-chatbots/ is a
+ * served path.
+ *
+ * An entry here removes a path from `servedPaths()`, which means the
+ * internal-link test will reject any hard-coded link into that space. That is
+ * the intended trade: a route whose URLs this file cannot list is a route whose
+ * URLs no page may hard-code.
+ */
+const UNENUMERABLE_PUBLIC_PREFIXES: Readonly<Record<string, string>> = {
+  // Platform profiles are served from profile_active_revisions at request
+  // time (src/app/agents/[slug]/page.tsx sets dynamic = 'force-dynamic'), so
+  // the set of live slugs is not knowable from the repository. Nothing links
+  // to one by hand; the directory will link to them from the same query that
+  // decides they exist.
+  '/agents':
+    'platform profile slugs live in the database and are resolved per request',
+}
+
 /** Values for each dynamic segment name used in the app. */
 function expansionsFor(segment: string, prefix: string): readonly string[] {
+  if (prefix in UNENUMERABLE_PUBLIC_PREFIXES) return []
+
   switch (segment) {
     case '[slug]':
       return getArticleSlugs()
@@ -40,7 +68,8 @@ function expansionsFor(segment: string, prefix: string): readonly string[] {
       if (isNonPublic(prefix)) return []
       throw new Error(
         `Unknown dynamic route segment "${segment}" under "${prefix}". ` +
-          'Add its expansion to tests/unit/routes.ts.',
+          'Add its expansion to tests/unit/routes.ts, or record it in ' +
+          'UNENUMERABLE_PUBLIC_PREFIXES with the reason it cannot be listed.',
       )
   }
 }

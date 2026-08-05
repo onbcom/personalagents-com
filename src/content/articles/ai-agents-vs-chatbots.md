@@ -125,4 +125,4 @@ Understanding the distinction now, however, makes you a more effective and more 
 
 ---
 
-*Explore our [beginner's setup guide](/articles/how-to-set-up-your-first-ai-agent) or discover what agents exist for [your specific role](/use-cases).*
+*Explore our [beginner's setup guide](/articles/how-to-set-up-your-first-ai-agent/) or discover what agents exist for [your specific role](/use-cases/).*

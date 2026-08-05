@@ -10,12 +10,16 @@
   --color-space-900: #16213c;
   --color-space-800: #1e293b;
   --color-space-700: #334155;
+  --color-space-600: #475569;
   --color-space-500: #64748b;
+  --color-space-400: #94a3b8;
   --color-space-300: #cbd5e1;
   --color-space-200: #e2e8f0;
   --color-space-100: #f1f5f9;
   --color-space-50: #f8fafc;
 
+  --color-kinetic-800: #115e59;
+  --color-kinetic-700: #0f766e;
   --color-kinetic-600: #0d9488;
   --color-kinetic-500: #14b8a6;
   --color-kinetic-400: #2dd4bf;
@@ -99,5 +103,148 @@
 
   .skip-link:focus {
     left: 0;
+  }
+}
+
+@layer components {
+  /*
+   * Article body typography.
+   *
+   * Written by hand rather than pulled from a plugin: the article renderer emits a
+   * deliberately small set of elements (see src/lib/markdown.tsx), so this only has
+   * to style what actually appears. Measure is capped for readability.
+   */
+  .prose-editorial {
+    color: var(--color-space-700);
+    font-size: 1.0625rem;
+    line-height: 1.75;
+  }
+
+  .prose-editorial > * + * {
+    margin-top: 1.35em;
+  }
+
+  .prose-editorial h2 {
+    margin-top: 2.75rem;
+    font-size: 1.75rem;
+    line-height: 1.25;
+    color: var(--color-space-950);
+    scroll-margin-top: 6rem;
+  }
+
+  .prose-editorial h3 {
+    margin-top: 2.25rem;
+    font-size: 1.3125rem;
+    line-height: 1.35;
+    color: var(--color-space-950);
+    scroll-margin-top: 6rem;
+  }
+
+  .prose-editorial h4 {
+    margin-top: 1.75rem;
+    font-size: 1.0625rem;
+    color: var(--color-space-950);
+  }
+
+  .prose-editorial p,
+  .prose-editorial ul,
+  .prose-editorial ol,
+  .prose-editorial blockquote {
+    max-width: 68ch;
+  }
+
+  .prose-editorial strong {
+    color: var(--color-space-950);
+    font-weight: 600;
+  }
+
+  .prose-editorial a {
+    color: var(--color-kinetic-700);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .prose-editorial a:hover {
+    color: var(--color-kinetic-800);
+  }
+
+  .prose-editorial ul,
+  .prose-editorial ol {
+    padding-left: 1.5rem;
+  }
+
+  .prose-editorial ul {
+    list-style: disc;
+  }
+
+  .prose-editorial ol {
+    list-style: decimal;
+  }
+
+  .prose-editorial li + li {
+    margin-top: 0.5rem;
+  }
+
+  .prose-editorial li::marker {
+    color: var(--color-space-400);
+  }
+
+  .prose-editorial blockquote {
+    border-left: 2px solid var(--color-kinetic-400);
+    padding-left: 1.5rem;
+    font-style: normal;
+    color: var(--color-space-600);
+  }
+
+  .prose-editorial code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    background: var(--color-space-100);
+    padding: 0.15em 0.4em;
+    border-radius: 0.3rem;
+  }
+
+  .prose-editorial pre {
+    background: var(--color-space-950);
+    color: var(--color-space-100);
+    padding: 1.25rem;
+    border-radius: var(--radius-card);
+    overflow-x: auto;
+  }
+
+  .prose-editorial pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.875rem;
+  }
+
+  .prose-editorial hr {
+    border-color: var(--color-space-200);
+    margin-top: 2.5rem;
+  }
+
+  /* Wide tables scroll inside their own container; the page never scrolls sideways. */
+  .table-scroll {
+    overflow-x: auto;
+  }
+
+  .prose-editorial table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+
+  .prose-editorial th,
+  .prose-editorial td {
+    border-bottom: 1px solid var(--color-space-200);
+    padding: 0.75rem 1rem;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .prose-editorial th {
+    color: var(--color-space-950);
+    font-weight: 600;
+    white-space: nowrap;
   }
 }

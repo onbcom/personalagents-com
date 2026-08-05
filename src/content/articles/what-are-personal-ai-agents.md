@@ -52,7 +52,7 @@ Modern agents have access to a range of tools:
 - **Code execution** — running scripts to process data or automate local tasks
 
 ### 4. Verification and Handoff
-For actions with significant consequences — financial transactions, irreversible changes — well-designed agents pause and seek confirmation. This "human-in-the-loop" checkpoint is standard in 2026's most trusted agent frameworks.
+For actions with significant consequences — financial transactions, irreversible changes — well-designed agents pause and seek confirmation. This "human-in-the-loop" checkpoint is widely considered a best practice in agent framework design.
 
 ## The Memory Architecture That Makes It Personal
 
@@ -64,7 +64,7 @@ Unlike a chatbot that forgets you between sessions, a personal agent maintains:
 - **Preference profiles**: Your dietary restrictions, communication style, budget thresholds, favorite airlines
 - **Contextual awareness**: Your current projects, upcoming events, ongoing relationships
 
-In 2026, the leading personal agent platforms implement this through **Personal Data Stores (PDS)** — encrypted, locally-controlled data vaults that give agents context while keeping your data under your control.
+Some personal agent platforms are beginning to implement this through **Personal Data Stores (PDS)** — encrypted, locally-controlled data vaults intended to give agents context while keeping your data under your control.
 
 ## The Privacy Architecture of 2026 Agents
 
@@ -92,8 +92,8 @@ The agent landscape in 2026 has stratified into clear categories:
 
 Three converging forces made personal agents viable at scale in 2026:
 
-1. **Model capability**: Frontier models now reliably plan across 20+ step tasks with minimal errors
-2. **Tool ecosystems**: Standardized agent protocols (like the MCP standard) allow agents to interoperate with thousands of services
+1. **Model capability**: Frontier models can now plan across long, multi-step tasks far more reliably than earlier generations
+2. **Tool ecosystems**: Standardized agent protocols (like the MCP standard) allow agents to interoperate with a growing number of external services
 3. **Trust infrastructure**: Legal frameworks, insurance products, and technical standards have matured enough for enterprises and consumers to deploy agents confidently
 
 ## Getting Started
@@ -109,4 +109,4 @@ The era of personal AI agents isn't coming. It's here. The question is whether y
 
 ---
 
-*Ready to find the right agent for your workflow? Take our [Agent Readiness Quiz](/quiz) or explore the [2026 Agent Directory](/directory).*
+*Ready to find the right agent for your workflow? Take our [Agent Readiness Quiz](/quiz/) or explore the [2026 Agent Directory](/directory/).*

@@ -36,3 +36,6 @@ pnpm-debug.log*
 # verification artifacts are committed deliberately, not incidentally;
 # transient runs are not
 .verification/tmp/
+
+# TypeScript incremental build cache
+*.tsbuildinfo

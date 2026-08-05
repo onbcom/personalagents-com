@@ -20,9 +20,9 @@ The good news: 2026's agent ecosystem is dramatically more privacy-aware than th
 
 **Regulatory pressure**: The EU AI Act and US State Privacy Laws of 2024-2025 established meaningful requirements for data minimization, purpose limitation, and auditability in AI systems.
 
-**Technical maturity**: On-device models became powerful enough to handle most agent tasks without sending sensitive data to the cloud. The Apple Privacy Model demonstrated that privacy and capability aren't mutually exclusive.
+**Technical maturity**: On-device models became capable enough to handle a growing share of agent tasks without sending sensitive data to the cloud, including hybrid approaches like on-device processing with cloud overflow.
 
-**Market differentiation**: Privacy became a genuine product feature. Users demonstrated willingness to pay premiums for privacy-preserving alternatives.
+**Market differentiation**: Privacy became a genuine product differentiator that some vendors began actively competing on.
 
 The result is a mature ecosystem where privacy-conscious users have excellent options — but defaults still favor data collection. You need to opt in to better practices.
 
@@ -50,14 +50,14 @@ Your data is sent to cloud servers for processing. The company uses it to improv
 **Risk profile**: High. Your intimate details improve a corporate product.
 
 ### Architecture 2: Cloud with Data Minimization
-Data is sent to cloud servers, but with explicit retention limits (often 30-90 days), clear no-training policies, and audit capabilities. Examples: Most enterprise AI products (Claude for Work, Copilot for M365, Gemini Business).
+Data is sent to cloud servers, but under terms that typically include stated retention limits, no-training commitments for business tiers, and audit capabilities. Specifics vary by vendor and change over time — check each provider's current terms rather than assuming. This category generally covers enterprise-tier AI products aimed at business customers.
 
-**Risk profile**: Moderate. Better contractual protections, but still cloud-dependent.
+**Risk profile**: Moderate. Contractual protections are generally stronger than the consumer tier, but you're still cloud-dependent, and the protections are only as good as the terms you actually read.
 
 ### Architecture 3: Hybrid (Private Cloud Compute)
-Sensitive processing occurs in cryptographically secured cloud environments where even the service provider cannot access your data. Apple's Private Cloud Compute is the leading implementation.
+Sensitive processing occurs in cryptographically secured cloud environments designed so that even the service provider cannot access your data. Apple's Private Cloud Compute is one publicly documented implementation of this approach.
 
-**Risk profile**: Low for cloud-processed tasks. The architecture is verifiable through Apple's published attestation system.
+**Risk profile**: Potentially low for cloud-processed tasks, depending on implementation. Apple has published technical documentation describing an attestation system intended to make Private Cloud Compute's behavior independently checkable — see the vendor's own documentation for current details rather than taking the summary here as verification.
 
 ### Architecture 4: Local-First (Highest Privacy)
 The agent model runs entirely on your device. No data leaves your local environment unless explicitly necessary for a specific task. Open-source models like Ollama-based stacks enable this.
@@ -74,7 +74,7 @@ The concept:
 3. Only the specific query result goes to a cloud model — never your underlying data
 4. The cloud model sees: "The user asks X, given context Y" — not your full data history
 
-Several PDS implementations gained traction in 2025-2026:
+Several approaches to PDS-style architecture exist, including:
 - **Solid Pods** (Tim Berners-Lee's project): Decentralized data stores with fine-grained app-level permissions
 - **Local AI Memory** (various open-source projects): SQLite-based local memory for self-hosted agents
 - **iCloud Private Relay + Local Models**: Apple's hybrid approach
@@ -101,17 +101,17 @@ Before deploying any agent, work through this checklist:
 - [ ] Is there a local-processing mode for sensitive tasks?
 - [ ] Has the vendor published independent security audits or privacy assessments?
 
-## The Minimum Viable Privacy Stack
+## Matching Privacy Architecture to the Task
 
-If you want meaningful privacy without sacrificing capability, this stack works for most individuals in 2026:
+Rather than picking one platform to handle everything, match the architecture to what's actually at stake in each category of task:
 
-**For everyday agent tasks**: Apple Intelligence Max (on-device processing for most tasks, Private Cloud Compute for overflow)
+**For everyday agent tasks**: An architecture with strong on-device or hybrid processing (Architectures 3 and 4 above) reduces exposure for routine requests. Verify whether the specific product you're using actually processes locally by default, or only offers it as an optional setting.
 
-**For professional/document work**: Claude for Work with business tier (contractual no-training policies, EU data residency available)
+**For professional or document work**: Look for a business or enterprise tier with a written no-training commitment and a data retention policy you can actually read — not just a marketing claim of being "privacy-focused."
 
-**For sensitive research**: Local Ollama instance with a capable open-source model (Llama 4, Mistral Large)
+**For sensitive research**: A self-hosted, local-first setup (Architecture 4) gives you the most control, at the cost of needing capable hardware and some technical setup.
 
-**For financial data tasks**: Keep financial data out of cloud agents entirely; use local spreadsheet automation or a SOC 2 certified fintech agent with explicit data handling agreements
+**For financial data**: Treat this as a category apart. Many people are best served by keeping financial data out of general-purpose cloud agents entirely, and relying instead on dedicated financial tools that publish their own compliance and security documentation (for example, a SOC 2 report) rather than trusting a general-purpose assistant's privacy claims.
 
 ## The Permission Conversation to Have With Your Agent
 
@@ -143,4 +143,4 @@ The risk isn't agents. It's undifferentiated, unconfigured agents. Know what you
 
 ---
 
-*Ready to choose a privacy-conscious agent? See our [platform rankings](/articles/best-ai-agent-platforms-2026) with privacy scores included.*
+*Ready to choose a privacy-conscious agent? See our [framework for evaluating agent platforms](/articles/best-ai-agent-platforms-2026/), including the privacy questions worth asking before you commit.*

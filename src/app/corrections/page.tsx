@@ -1,6 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { PageHeader, EvidenceNotice } from '@/components/page-header'
+import { correctionsSummary, loadCorrections } from '@/lib/profile/corrections'
+
+/**
+ * The record is read per request. A cached corrections page is a page that can
+ * keep asserting an old answer to "what have you got wrong", which is the one
+ * question this site may not answer out of date.
+ */
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Corrections policy | PersonalAgents.com',
@@ -32,7 +40,16 @@ const STEPS = [
   },
 ] as const
 
-export default function CorrectionsPage() {
+const TONE_STYLE = {
+  none: 'border-space-200 bg-white',
+  some: 'border-kinetic-400 bg-white',
+  unavailable: 'border-space-300 bg-space-100',
+} as const
+
+export default async function CorrectionsPage() {
+  const trail = await loadCorrections()
+  const summary = correctionsSummary(trail)
+
   return (
     <>
       <PageHeader
@@ -89,10 +106,10 @@ export default function CorrectionsPage() {
           <div className="lg:col-span-5">
             <EvidenceNotice>
               <p>
-                There is no public corrections log to browse yet — the
-                research pipeline that would generate one is not live. This
-                page describes the policy that will govern it once claims
-                are being published.
+                The record below is generated from the published versions
+                themselves, not maintained by hand. A version this site
+                served and no longer serves appears there whether or not
+                anyone remembers to write it down.
               </p>
             </EvidenceNotice>
 
@@ -114,6 +131,93 @@ export default function CorrectionsPage() {
             </div>
           </div>
         </div>
+
+        <section className="mt-20 border-t border-space-200 pt-12">
+          <h2 className="text-2xl sm:text-3xl">The corrections record</h2>
+
+          <div
+            className={`mt-6 max-w-3xl rounded-card border p-7 ${TONE_STYLE[summary.tone]}`}
+          >
+            <p className="text-lg font-medium text-space-900">{summary.headline}</p>
+            <p className="mt-3 text-space-700">{summary.detail}</p>
+          </div>
+
+          {trail.status === 'ok' && trail.entries.length > 0 ? (
+            <ol className="mt-10 space-y-8">
+              {trail.entries.map((entry) => (
+                <li
+                  key={entry.key}
+                  className="rounded-card border border-space-200 bg-white p-7"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                    <h3 className="text-lg font-medium text-space-900">
+                      {entry.platformName}
+                    </h3>
+                    <p className="font-mono text-xs uppercase tracking-[0.16em] text-space-500">
+                      Published {entry.publishedLabel} · removed {entry.removedLabel}
+                    </p>
+                  </div>
+
+                  <p className="mt-3 text-space-700">{entry.kindLabel}.</p>
+
+                  {entry.reason ? (
+                    <p className="mt-4 border-l-2 border-kinetic-400 pl-6 text-space-700">
+                      <span className="font-medium text-space-900">Reason given:</span>{' '}
+                      {entry.reason}
+                    </p>
+                  ) : null}
+
+                  <p className="mt-4 text-space-700">{entry.changeSummary}</p>
+
+                  {entry.changes && entry.changes.length > 0 ? (
+                    <dl className="mt-6 space-y-5">
+                      {entry.changes.map((change, index) => (
+                        <div
+                          key={`${change.kind}-${change.label}-${index}`}
+                          className="border-l-2 border-space-200 pl-6"
+                        >
+                          <dt className="font-mono text-xs uppercase tracking-[0.16em] text-space-500">
+                            {change.kind === 'removed'
+                              ? 'Withdrawn'
+                              : change.kind === 'revised'
+                                ? 'Corrected'
+                                : 'Added'}{' '}
+                            · {change.section}
+                          </dt>
+                          <dd className="mt-2 space-y-1 text-space-700">
+                            {change.before ? (
+                              <p>
+                                <span className="text-space-500">Was:</span>{' '}
+                                {change.before}
+                              </p>
+                            ) : null}
+                            {change.after ? (
+                              <p>
+                                <span className="text-space-500">Now:</span> {change.after}
+                              </p>
+                            ) : null}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+
+                  <p className="mt-6 text-sm text-space-600">
+                    {entry.currentStatus}{' '}
+                    {entry.profilePath ? (
+                      <Link
+                        href={entry.profilePath}
+                        className="font-medium text-kinetic-700 underline underline-offset-4 hover:text-kinetic-800"
+                      >
+                        Read the current profile
+                      </Link>
+                    ) : null}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </section>
       </div>
     </>
   )

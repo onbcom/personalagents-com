@@ -163,6 +163,76 @@ export function parseConsultationConsent(raw: unknown): ParsedConsent {
 }
 
 // ---------------------------------------------------------------------------
+// What may be kept, given what was consented to
+// ---------------------------------------------------------------------------
+
+/** The stored shape of a call's raw intake. Mirrors the column, nulls and all. */
+export type StorableIntake = {
+  phoneNumber: string | null
+  transcript: string | null
+  durationSeconds: number | null
+  informationGathered: string | null
+  answers: readonly ConsultationAnswerEntry[]
+}
+
+export type IntakeForStorage = {
+  intake: StorableIntake
+  /** The names of fields dropped because consent did not cover them. */
+  suppressed: string[]
+}
+
+/**
+ * Decides what of a call may be written down, from the recording consent alone.
+ *
+ * SPEC §14.8: a caller who declines recording and transcription has not agreed
+ * to a transcript being kept, so none is kept. The rule is applied here, before
+ * the first write, rather than by a later cleanup job — a transcript that is
+ * stored and then deleted was still stored, and a retention policy that depends
+ * on a job running is a policy that fails silently when it does not.
+ *
+ * "Only the answers" is the whole rule when consent is withheld. `transcript`
+ * and `informationGathered` are the call in the caller's own words; the phone
+ * number identifies them; the duration measures the recording. None of the four
+ * is a qualification answer, and `preserve only` is read strictly, because the
+ * cost of keeping too little is an operator who has to ask the provider, while
+ * the cost of keeping too much is holding something nobody agreed to.
+ *
+ * What accountability actually needs is untouched by this and lives elsewhere:
+ * the four consent decisions with their versions and timestamps, the provenance
+ * of the record, and the recommendation session — all in their own columns,
+ * frozen by the trigger in migrations/0011_voice_consultations.sql.
+ *
+ * Consent is never inferred. This function reads `consent.recording.granted`
+ * and nothing else; a payload that failed to state the decision never reaches
+ * here, because `parseConsultationConsent` refuses it outright.
+ */
+export function intakeForStorage(
+  intake: StorableIntake,
+  consent: ConsultationConsent,
+): IntakeForStorage {
+  if (consent.recording.granted) {
+    return { intake: { ...intake }, suppressed: [] }
+  }
+
+  const suppressed: string[] = []
+  if (intake.transcript !== null) suppressed.push('transcript')
+  if (intake.informationGathered !== null) suppressed.push('informationGathered')
+  if (intake.phoneNumber !== null) suppressed.push('phoneNumber')
+  if (intake.durationSeconds !== null) suppressed.push('durationSeconds')
+
+  return {
+    intake: {
+      phoneNumber: null,
+      transcript: null,
+      durationSeconds: null,
+      informationGathered: null,
+      answers: intake.answers,
+    },
+    suppressed,
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Provenance
 // ---------------------------------------------------------------------------
 

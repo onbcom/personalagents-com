@@ -18,6 +18,8 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { currentOperator } from '@/lib/session'
 import { readVoiceConsultation } from '@/lib/voice/consultations'
+import { ActionForm } from '../../_components/action-form'
+import { redactConsultationAction } from '../actions'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { robots: { index: false, follow: false } }
@@ -150,22 +152,68 @@ export default async function ConsultationDetailPage({
           {consultation.retentionStatus}). It is caller-supplied input, not evidence: nothing here
           can become a published claim.
         </p>
+        {!consultation.consent.recording.granted ? (
+          <p className="mt-2 text-sm text-space-700">
+            This caller declined recording and transcription, so no transcript was ever written —
+            only the confirmed answers above. What is blank below is blank because it was never
+            stored, not because it failed to load.
+          </p>
+        ) : null}
         <dl className="mt-3 space-y-2 text-sm">
           <div>
             <dt className="font-medium">Phone number</dt>
-            <dd className="text-space-700">{consultation.intake.phoneNumber ?? 'not captured'}</dd>
+            <dd className="text-space-700">{consultation.intake.phoneNumber ?? 'not held'}</dd>
           </div>
           <div>
             <dt className="font-medium">Duration (seconds)</dt>
-            <dd className="text-space-700">{consultation.intake.durationSeconds ?? 'unknown'}</dd>
+            <dd className="text-space-700">{consultation.intake.durationSeconds ?? 'not held'}</dd>
           </div>
           <div>
             <dt className="font-medium">Transcript</dt>
             <dd className="whitespace-pre-wrap text-space-700">
-              {consultation.intake.transcript ?? 'not captured'}
+              {consultation.intake.transcript ?? 'not held'}
             </dd>
           </div>
         </dl>
+      </section>
+
+      <section className="mt-8 border-t border-space-200 pt-6">
+        <h2 className="text-xl">Retention</h2>
+        <p className="mt-2 text-sm text-space-700">
+          Status: {consultation.retentionStatus}. Due for redaction by{' '}
+          {consultation.retentionExpiresAt.toISOString()}.
+        </p>
+
+        {consultation.retentionStatus === 'retained' ? (
+          <>
+            <p className="mt-2 max-w-2xl text-sm text-space-700">
+              Redacting clears the transcript, the phone number, the call duration and any address
+              held for this caller. It cannot be undone, and it is not a delete: the four consent
+              decisions, the provenance of the record and the recommendation session it produced are
+              kept, because a record of consent that can be erased is not a record of consent.
+            </p>
+            <div className="mt-4">
+              <ActionForm
+                action={redactConsultationAction}
+                submitLabel="Redact this consultation"
+                destructive
+              >
+                <input type="hidden" name="consultationId" value={consultation.id} />
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" name="confirm" required className="mt-1" />
+                  <span className="text-space-700">
+                    I understand this permanently clears what this caller said and cannot be undone.
+                  </span>
+                </label>
+              </ActionForm>
+            </div>
+          </>
+        ) : (
+          <p className="mt-2 max-w-2xl text-sm text-space-700">
+            This record has been {consultation.retentionStatus}. What the caller said is gone; what
+            remains is the consent, provenance and recommendation audit above.
+          </p>
+        )}
       </section>
     </div>
   )

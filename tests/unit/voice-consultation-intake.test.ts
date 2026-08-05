@@ -33,6 +33,7 @@ import {
   VOICE_SUMMARY_CONSENT_VERSION,
   checkReleaseBinding,
   consultationProvenanceSchema,
+  intakeForStorage,
   normalizeConsultationAnswers,
   parseConsultationConsent,
   retentionExpiresAt,
@@ -400,5 +401,104 @@ describe('parseConsultationConsent', () => {
     if (!parsed.ok) return
     expect(parsed.consent.summary.granted).toBe(false)
     expect(parsed.consent.marketing.granted).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// What may be kept, given what was consented to
+// ---------------------------------------------------------------------------
+
+/**
+ * SPEC §14.8: a caller who declines recording and transcription has not
+ * consented to a transcript being retained, so no transcript may be stored —
+ * and neither may anything derived from one.
+ *
+ * `intakeForStorage` is the single place that decides this, deliberately pure
+ * so the rule is provable without a database. What survives a declined consent
+ * is the confirmed structured qualification answers and nothing else; the
+ * separate consent, provenance and recommendation audit live in their own
+ * columns and are untouched by it.
+ */
+describe('intakeForStorage', () => {
+  const at = '2026-08-05T10:00:00.000Z'
+
+  function consentWith(recordingGranted: boolean) {
+    const parsed = parseConsultationConsent({
+      recording: recordingGranted ? { granted: true, at } : { granted: false },
+      summary: { granted: true, at },
+      contact: { granted: false },
+      marketing: { granted: false },
+    })
+    if (!parsed.ok) throw new Error('fixture consent failed to parse')
+    return parsed.consent
+  }
+
+  const fullIntake = () => ({
+    phoneNumber: '+15551234567',
+    transcript: 'Caller described their situation at length.',
+    durationSeconds: 240,
+    informationGathered: 'Summarised from the call: they run a two-person agency.',
+    answers: [{ question: 'local_data_storage', answer: 'required' }],
+  })
+
+  it('keeps the intake as captured when recording was consented to', () => {
+    const result = intakeForStorage(fullIntake(), consentWith(true))
+
+    expect(result.intake).toEqual(fullIntake())
+    expect(result.suppressed).toEqual([])
+  })
+
+  it('stores no transcript when recording consent was explicitly declined', () => {
+    const result = intakeForStorage(fullIntake(), consentWith(false))
+
+    expect(result.intake.transcript).toBeNull()
+  })
+
+  it('stores nothing derived from the call either — free text is transcript by another name', () => {
+    const result = intakeForStorage(fullIntake(), consentWith(false))
+
+    expect(result.intake.informationGathered).toBeNull()
+    expect(result.intake.phoneNumber).toBeNull()
+    expect(result.intake.durationSeconds).toBeNull()
+  })
+
+  it('keeps the confirmed structured answers, so the recommendation stays reproducible', () => {
+    const result = intakeForStorage(fullIntake(), consentWith(false))
+
+    expect(result.intake.answers).toEqual([{ question: 'local_data_storage', answer: 'required' }])
+  })
+
+  it('names what it suppressed, so the record says why it is thin', () => {
+    const result = intakeForStorage(fullIntake(), consentWith(false))
+
+    expect(result.suppressed).toEqual(
+      expect.arrayContaining(['transcript', 'informationGathered', 'phoneNumber', 'durationSeconds']),
+    )
+  })
+
+  it('names only fields that were actually captured', () => {
+    const result = intakeForStorage(
+      { ...fullIntake(), transcript: null, informationGathered: null },
+      consentWith(false),
+    )
+
+    expect(result.suppressed).not.toContain('transcript')
+    expect(result.suppressed).not.toContain('informationGathered')
+    expect(result.suppressed).toContain('phoneNumber')
+  })
+
+  it('leaves nothing of the transcript anywhere in what it returns', () => {
+    const intake = fullIntake()
+    const result = intakeForStorage(intake, consentWith(false))
+
+    expect(JSON.stringify(result.intake)).not.toContain('at length')
+    expect(JSON.stringify(result.intake)).not.toContain('two-person agency')
+  })
+
+  it('does not mutate the intake it was given', () => {
+    const intake = fullIntake()
+    intakeForStorage(intake, consentWith(false))
+
+    expect(intake.transcript).toBe('Caller described their situation at length.')
   })
 })

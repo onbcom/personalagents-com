@@ -23,7 +23,7 @@
  */
 import { revalidatePath } from 'next/cache'
 import { requireOperator } from '@/lib/session'
-import { recordVoiceConsultation } from '@/lib/voice/consultations'
+import { recordVoiceConsultation, redactConsultation } from '@/lib/voice/consultations'
 import { MAX_IMPORT_BYTES } from './limits'
 
 export type ActionState = { ok: boolean; message: string }
@@ -109,5 +109,77 @@ export async function importVoiceConsultationAction(
       `${outcome.code === 'already_recorded' ? 'This call was already recorded' : 'Recorded'} ` +
       `as ${outcome.consultationId}. ${recommendation} ` +
       `Summary email state: ${outcome.emailState}.${warnings}`,
+  }
+}
+
+/**
+ * Irreversibly clears what one consultation held about the caller.
+ *
+ * `requireOperator()` runs before a single field of the form is read, which is
+ * the same ordering the admin pages use and for the same reason: a server
+ * action is a POST endpoint, the page that rendered the button does not protect
+ * it, and an unauthorised request must be turned away before it can name a
+ * record — let alone one holding a transcript. The ordering is asserted in
+ * tests/unit/voice-consultation-actions.test.ts rather than left to review.
+ *
+ * The explicit confirmation is checked here as well as marked `required` in the
+ * markup, because a `required` attribute is a courtesy to a browser and not a
+ * constraint on a POST. Redaction cannot be undone, so an unconfirmed request
+ * is refused rather than interpreted as intent.
+ *
+ * Every outcome is reported as what it was. An already-redacted record says so
+ * instead of claiming a redaction this click did not perform, and a refusal
+ * carries its code — the same honesty rule the import above follows about never
+ * reporting a delivery the provider did not confirm.
+ */
+export async function redactConsultationAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  let actorId: string
+  try {
+    const operator = await requireOperator()
+    actorId = operator.id
+  } catch {
+    return { ok: false, message: 'Not authorised.' }
+  }
+
+  const consultationId = form.get('consultationId')
+  if (typeof consultationId !== 'string' || consultationId.trim() === '') {
+    return { ok: false, message: 'No consultation was named, so nothing was redacted.' }
+  }
+  if (form.get('confirm') !== 'on') {
+    return {
+      ok: false,
+      message: 'Redaction cannot be undone. Confirm it explicitly before it will run.',
+    }
+  }
+
+  const outcome = await redactConsultation({ consultationId, actorId })
+
+  revalidatePath('/admin/consultations/')
+  revalidatePath(`/admin/consultations/${consultationId}/`)
+
+  if (!outcome.ok) {
+    return { ok: false, message: `Nothing was redacted (${outcome.code}): ${outcome.detail}` }
+  }
+
+  if (outcome.code === 'already_redacted') {
+    return {
+      ok: true,
+      message:
+        'This consultation was already redacted, so nothing changed. What remains is the ' +
+        'consent, provenance and recommendation record.',
+    }
+  }
+
+  const cleared =
+    outcome.clearedFields.length > 0 ? outcome.clearedFields.join(', ') : 'nothing was being held'
+
+  return {
+    ok: true,
+    message:
+      `Redacted. Cleared: ${cleared}. The consent decisions, the provenance of the record and ` +
+      'the recommendation session it produced are retained for accountability.',
   }
 }

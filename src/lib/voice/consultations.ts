@@ -35,7 +35,7 @@
  *      second recommendation is scored and no second email is sent.
  */
 import { z } from 'zod'
-import { sql, sqlOne } from '../db'
+import { sql, sqlOne, transaction } from '../db'
 import { sendEmail } from '../email/emailit'
 import { publishableClaims } from '../evidence/publication'
 import { loadScoreableClaims, persistRecommendationSession } from '../recommendation'
@@ -49,6 +49,7 @@ import {
   VOICE_CONSULTATION_SCHEMA_VERSION,
   checkReleaseBinding,
   consultationProvenanceSchema,
+  intakeForStorage,
   normalizeConsultationAnswers,
   parseConsultationConsent,
   retentionExpiresAt,
@@ -216,6 +217,17 @@ export async function recordVoiceConsultation(
 
   const warnings: string[] = []
 
+  // What may be written down at all, decided from the recording consent before
+  // the first write rather than by a cleanup job afterwards. A transcript that
+  // is stored and later deleted was still stored; see ./consultation-intake.ts.
+  const storable = intakeForStorage(intake, consent)
+  if (storable.suppressed.length > 0) {
+    warnings.push(
+      'Recording and transcription consent was declined, so this record holds only the ' +
+        `confirmed answers — ${storable.suppressed.join(', ')} were not stored.`,
+    )
+  }
+
   // Consent first, then validity. An address is only looked at when there is a
   // recorded permission to use it, so an unconsented address never even reaches
   // the validator.
@@ -261,7 +273,7 @@ export async function recordVoiceConsultation(
         rubric.version,
         capturedAt,
         ...consentParams(consent),
-        JSON.stringify(intake),
+        JSON.stringify(storable.intake),
         retentionExpiresAt(capturedAt),
         JSON.stringify(normalized.answers),
         JSON.stringify(warnings),
@@ -470,6 +482,178 @@ async function sendConsultationSummary(args: {
   }
   if (sent.code === 'not_configured') return 'not_configured'
   return 'failed'
+}
+
+// ---------------------------------------------------------------------------
+// Redaction
+// ---------------------------------------------------------------------------
+
+export type RedactConsultationOutcome =
+  | {
+      ok: true
+      code: 'redacted' | 'already_redacted'
+      consultationId: string
+      /** Names of the fields this call actually cleared; never their contents. */
+      clearedFields: string[]
+    }
+  | {
+      ok: false
+      code: 'invalid_id' | 'not_found' | 'stale_state' | 'write_failed'
+      detail: string
+    }
+
+/** What a redacted `raw_intake` is: the column's shape, holding nothing. */
+const REDACTED_INTAKE = {
+  phoneNumber: null,
+  transcript: null,
+  durationSeconds: null,
+  informationGathered: null,
+  answers: [],
+} as const
+
+/**
+ * Which of the sensitive fields a stored intake was actually holding.
+ *
+ * A row whose stored JSON no longer parses is treated as holding all of them.
+ * Reads fail closed on such a row (see `toStoredConsultation`), but redaction
+ * must not: refusing to clean up data because it is malformed would leave the
+ * one row nobody can inspect as the one row nobody can clear.
+ */
+function heldSensitiveFields(rawIntake: unknown): string[] {
+  const parsed = storedIntakeSchema.safeParse(rawIntake)
+  if (!parsed.success) {
+    return ['transcript', 'informationGathered', 'phoneNumber', 'durationSeconds', 'answers']
+  }
+  const held: string[] = []
+  if (parsed.data.transcript !== null) held.push('transcript')
+  if (parsed.data.informationGathered !== null) held.push('informationGathered')
+  if (parsed.data.phoneNumber !== null) held.push('phoneNumber')
+  if (parsed.data.durationSeconds !== null) held.push('durationSeconds')
+  if (parsed.data.answers.length > 0) held.push('answers')
+  return held
+}
+
+/**
+ * Irreversibly clears what a call held about the person who made it.
+ *
+ * This is the retention path SPEC §14.8 and §19.6 require, and it is the only
+ * one: `voice_consultations` grants `app_user` no DELETE (see
+ * migrations/0011_voice_consultations.sql), because a record of consent that can
+ * be silently deleted is not a record of consent. So retention is expressed as
+ * a one-way move out of `retained`, and what remains afterwards is exactly what
+ * accountability needs — the four consent decisions with their versions and
+ * timestamps, the provenance of the record, and the recommendation session it
+ * produced. All three are frozen by trigger and are not touched here.
+ *
+ * The trigger permits this and nothing wider: `raw_intake` may change only when
+ * `retention_status` is leaving `retained`, so the same statement that empties
+ * the intake is the statement that ends its retention. There is no ordering in
+ * which this function empties a record it did not also mark as emptied.
+ *
+ * Three guards, in order:
+ *
+ *   1. The id is validated before a transaction is opened, so a malformed
+ *      request costs no connection.
+ *   2. The row is read `FOR UPDATE`, so two operators clicking at once
+ *      serialise rather than race.
+ *   3. The write is still guarded on `retention_status = 'retained'`, and a
+ *      write that matches nothing is reported as `stale_state` rather than as a
+ *      redaction — the same optimistic pattern `approveVoiceKnowledgeRelease`
+ *      uses. Reporting a redaction that did not happen is the one outcome that
+ *      would make this function worse than not having it.
+ *
+ * Idempotent by state, not by luck: a row that has already left `retained` is
+ * answered `already_redacted` without a write, so a retried click, a double
+ * submit, and a later purge job all converge on the same row.
+ *
+ * It contacts nothing. No provider, no mail, no model — and it cannot reach a
+ * claim, a source, or any publication table, which is what keeps a privacy
+ * action from ever becoming an evidence action.
+ */
+export async function redactConsultation(args: {
+  consultationId: string
+  actorId: string
+}): Promise<RedactConsultationOutcome> {
+  if (!z.uuid().safeParse(args.consultationId).success) {
+    return { ok: false, code: 'invalid_id', detail: 'That is not a consultation id.' }
+  }
+
+  try {
+    return await transaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT id, retention_status, raw_intake
+           FROM voice_consultations
+          WHERE id = $1
+          FOR UPDATE`,
+        [args.consultationId],
+      )
+      const row = (rows as { id: string; retention_status: string; raw_intake: unknown }[])[0]
+      if (!row) {
+        return {
+          ok: false as const,
+          code: 'not_found' as const,
+          detail: 'No consultation with that id exists.',
+        }
+      }
+
+      if (row.retention_status !== 'retained') {
+        return {
+          ok: true as const,
+          code: 'already_redacted' as const,
+          consultationId: row.id,
+          clearedFields: [],
+        }
+      }
+
+      const clearedFields = heldSensitiveFields(row.raw_intake)
+
+      const { rows: updated } = await client.query(
+        `UPDATE voice_consultations
+            SET raw_intake = $2::jsonb,
+                retention_status = 'redacted',
+                email = NULL,
+                updated_at = now()
+          WHERE id = $1 AND retention_status = 'retained'
+        RETURNING id`,
+        [args.consultationId, JSON.stringify(REDACTED_INTAKE)],
+      )
+      if ((updated as { id: string }[]).length === 0) {
+        return {
+          ok: false as const,
+          code: 'stale_state' as const,
+          detail:
+            'This consultation stopped being retained while the redaction was running, so ' +
+            'nothing was written. Reload it and check its retention state.',
+        }
+      }
+
+      await client.query(
+        `INSERT INTO audit_log (actor_type, actor_id, action, entity_type, entity_id, detail)
+         VALUES ('user', $1, 'voice_consultation.redacted', 'voice_consultation', $2, $3::jsonb)`,
+        [
+          args.actorId,
+          args.consultationId,
+          // Field names, never field contents: an audit entry that quoted what
+          // it destroyed would be a second copy of the thing being destroyed.
+          JSON.stringify({ clearedFields, previousRetentionStatus: 'retained' }),
+        ],
+      )
+
+      return {
+        ok: true as const,
+        code: 'redacted' as const,
+        consultationId: args.consultationId,
+        clearedFields,
+      }
+    })
+  } catch (error) {
+    console.error('[voice-consultation] redaction failed', error)
+    return {
+      ok: false,
+      code: 'write_failed',
+      detail: 'The redaction could not be written, so nothing was changed.',
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

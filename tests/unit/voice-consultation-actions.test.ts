@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   requireOperator: vi.fn(),
   recordVoiceConsultation: vi.fn(),
+  redactConsultation: vi.fn(),
   revalidatePath: vi.fn(),
 }))
 
@@ -26,10 +27,14 @@ vi.mock('@/lib/session', async () => {
 
 vi.mock('@/lib/voice/consultations', () => ({
   recordVoiceConsultation: mocks.recordVoiceConsultation,
+  redactConsultation: mocks.redactConsultation,
 }))
 
 import { NotAuthorisedError } from '../../src/lib/session'
-import { importVoiceConsultationAction } from '../../src/app/admin/consultations/actions'
+import {
+  importVoiceConsultationAction,
+  redactConsultationAction,
+} from '../../src/app/admin/consultations/actions'
 import { MAX_IMPORT_BYTES } from '../../src/app/admin/consultations/limits'
 
 const OPERATOR = {
@@ -39,6 +44,8 @@ const OPERATOR = {
 }
 
 const IDLE = { ok: false, message: '' }
+
+const CONSULTATION_ID = '77777777-7777-4777-8777-777777777777'
 
 const PAYLOAD = {
   provenance: {
@@ -73,6 +80,12 @@ function form(payload: string): FormData {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.requireOperator.mockResolvedValue(OPERATOR)
+  mocks.redactConsultation.mockResolvedValue({
+    ok: true,
+    code: 'redacted',
+    consultationId: CONSULTATION_ID,
+    clearedFields: ['transcript', 'phoneNumber'],
+  })
   mocks.recordVoiceConsultation.mockResolvedValue({
     ok: true,
     code: 'recorded',
@@ -166,5 +179,119 @@ describe('importVoiceConsultationAction', () => {
     expect(state.ok).toBe(true)
     expect(state.message).toMatch(/not_configured/)
     expect(state.message).not.toMatch(/\bsent\b/i)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Redaction
+// ---------------------------------------------------------------------------
+
+/**
+ * A FormData whose reads are observable, so "authenticated before the form is
+ * parsed" can be asserted as an ordering rather than read off the source.
+ */
+function watchedForm(fields: Record<string, string>) {
+  const data = new FormData()
+  for (const [key, value] of Object.entries(fields)) data.set(key, value)
+  const get = vi.spyOn(data, 'get')
+  return { data, get }
+}
+
+describe('redactConsultationAction', () => {
+  it('refuses an unauthenticated caller without reading the form at all', async () => {
+    mocks.requireOperator.mockRejectedValue(new NotAuthorisedError())
+    const { data, get } = watchedForm({ consultationId: CONSULTATION_ID, confirm: 'on' })
+
+    const state = await redactConsultationAction(IDLE, data)
+
+    expect(state.ok).toBe(false)
+    expect(get).not.toHaveBeenCalled()
+    expect(mocks.redactConsultation).not.toHaveBeenCalled()
+  })
+
+  it('authenticates before it reads the form', async () => {
+    const { data, get } = watchedForm({ consultationId: CONSULTATION_ID, confirm: 'on' })
+
+    await redactConsultationAction(IDLE, data)
+
+    expect(mocks.requireOperator.mock.invocationCallOrder[0]).toBeLessThan(
+      get.mock.invocationCallOrder[0] as number,
+    )
+  })
+
+  it('redacts an authorised, confirmed request and attributes it to the operator', async () => {
+    const { data } = watchedForm({ consultationId: CONSULTATION_ID, confirm: 'on' })
+
+    const state = await redactConsultationAction(IDLE, data)
+
+    expect(state.ok).toBe(true)
+    expect(mocks.redactConsultation).toHaveBeenCalledWith({
+      consultationId: CONSULTATION_ID,
+      actorId: OPERATOR.id,
+    })
+  })
+
+  it('names what it cleared without repeating any of it', async () => {
+    const { data } = watchedForm({ consultationId: CONSULTATION_ID, confirm: 'on' })
+
+    const state = await redactConsultationAction(IDLE, data)
+
+    expect(state.message).toContain('transcript')
+  })
+
+  it('does nothing when the confirmation was not given', async () => {
+    const { data } = watchedForm({ consultationId: CONSULTATION_ID })
+
+    const state = await redactConsultationAction(IDLE, data)
+
+    expect(state.ok).toBe(false)
+    expect(state.message).toMatch(/confirm/i)
+    expect(mocks.redactConsultation).not.toHaveBeenCalled()
+  })
+
+  it('does nothing when no consultation was named', async () => {
+    const { data } = watchedForm({ confirm: 'on' })
+
+    const state = await redactConsultationAction(IDLE, data)
+
+    expect(state.ok).toBe(false)
+    expect(mocks.redactConsultation).not.toHaveBeenCalled()
+  })
+
+  it('reports an already-redacted consultation as what it is, not as a fresh redaction', async () => {
+    mocks.redactConsultation.mockResolvedValue({
+      ok: true,
+      code: 'already_redacted',
+      consultationId: CONSULTATION_ID,
+      clearedFields: [],
+    })
+    const { data } = watchedForm({ consultationId: CONSULTATION_ID, confirm: 'on' })
+
+    const state = await redactConsultationAction(IDLE, data)
+
+    expect(state.ok).toBe(true)
+    expect(state.message).toMatch(/already/i)
+  })
+
+  it('reports a refusal with its code and claims nothing was cleared', async () => {
+    mocks.redactConsultation.mockResolvedValue({
+      ok: false,
+      code: 'stale_state',
+      detail: 'it moved',
+    })
+    const { data } = watchedForm({ consultationId: CONSULTATION_ID, confirm: 'on' })
+
+    const state = await redactConsultationAction(IDLE, data)
+
+    expect(state.ok).toBe(false)
+    expect(state.message).toContain('stale_state')
+  })
+
+  it('refreshes the surfaces that display retention state', async () => {
+    const { data } = watchedForm({ consultationId: CONSULTATION_ID, confirm: 'on' })
+
+    await redactConsultationAction(IDLE, data)
+
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/admin/consultations/${CONSULTATION_ID}/`)
   })
 })

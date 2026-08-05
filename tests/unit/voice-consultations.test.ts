@@ -31,13 +31,19 @@ import {
 const {
   sqlMock,
   sqlOneMock,
+  transactionMock,
+  clientQuery,
   currentApprovedReleaseMock,
   activeRubricMock,
   loadScoreableClaimsMock,
   persistRecommendationSessionMock,
   publishableClaimsMock,
   sendEmailMock,
-} = vi.hoisted(() => ({
+} = vi.hoisted(() => {
+  const clientQuery = vi.fn()
+  return {
+  clientQuery,
+  transactionMock: vi.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({ query: clientQuery })),
   sqlMock: vi.fn(),
   sqlOneMock: vi.fn(),
   currentApprovedReleaseMock: vi.fn(),
@@ -46,9 +52,14 @@ const {
   persistRecommendationSessionMock: vi.fn(),
   publishableClaimsMock: vi.fn(),
   sendEmailMock: vi.fn(),
-}))
+  }
+})
 
-vi.mock('../../src/lib/db', () => ({ sql: sqlMock, sqlOne: sqlOneMock }))
+vi.mock('../../src/lib/db', () => ({
+  sql: sqlMock,
+  sqlOne: sqlOneMock,
+  transaction: transactionMock,
+}))
 vi.mock('../../src/lib/voice/knowledge', () => ({
   currentApprovedRelease: currentApprovedReleaseMock,
 }))
@@ -74,6 +85,7 @@ import {
   listVoiceConsultations,
   readVoiceConsultation,
   recordVoiceConsultation,
+  redactConsultation,
 } from '../../src/lib/voice/consultations'
 
 const RELEASE_ID = '33333333-3333-4333-8333-333333333333'
@@ -199,6 +211,9 @@ function statements(): string[] {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  transactionMock.mockImplementation(async (fn: (c: unknown) => Promise<unknown>) =>
+    fn({ query: clientQuery }),
+  )
   currentApprovedReleaseMock.mockResolvedValue(approvedRelease())
   activeRubricMock.mockResolvedValue({
     version: RUBRIC_VERSION,
@@ -594,5 +609,286 @@ describe('reads', () => {
     for (const text of statements()) {
       expect(text).not.toMatch(/access_token_sha256|api_key|apiKey/i)
     }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Consent-gated retention (SPEC §14.8)
+// ---------------------------------------------------------------------------
+
+/** The `raw_intake` JSON this module actually sent to the database. */
+function insertedRawIntake(): Record<string, unknown> | undefined {
+  const insert = [...sqlOneMock.mock.calls].find((call) =>
+    /INSERT INTO voice_consultations/i.test(String(call[0])),
+  )
+  const params = (insert?.[1] ?? []) as unknown[]
+  return params
+    .filter((p): p is string => typeof p === 'string' && p.startsWith('{'))
+    .map((p) => JSON.parse(p) as Record<string, unknown>)
+    .find((p) => 'answers' in p)
+}
+
+function declinedRecording(overrides: Record<string, unknown> = {}) {
+  return input({
+    consent: {
+      recording: { granted: false },
+      summary: { granted: false },
+      contact: { granted: false },
+      marketing: { granted: false },
+    },
+    ...overrides,
+  })
+}
+
+describe('recording consent gates what is retained', () => {
+  it('writes no transcript when the caller declined to be recorded', async () => {
+    await recordVoiceConsultation(declinedRecording())
+
+    expect(insertedRawIntake()?.transcript).toBeNull()
+  })
+
+  it('writes nothing derived from the call either', async () => {
+    await recordVoiceConsultation(declinedRecording())
+
+    const stored = insertedRawIntake()
+    expect(stored?.informationGathered).toBeNull()
+    expect(stored?.phoneNumber).toBeNull()
+    expect(stored?.durationSeconds).toBeNull()
+  })
+
+  it('leaves no trace of what the caller said anywhere in the insert', async () => {
+    await recordVoiceConsultation(declinedRecording())
+
+    const insert = [...sqlOneMock.mock.calls].find((call) =>
+      /INSERT INTO voice_consultations/i.test(String(call[0])),
+    )
+    expect(JSON.stringify(insert?.[1])).not.toContain('none of which are evidence')
+  })
+
+  it('still records the confirmed structured answers', async () => {
+    await recordVoiceConsultation(declinedRecording())
+
+    expect(insertedRawIntake()?.answers).toEqual([
+      { question: 'local_data_storage', answer: 'required' },
+    ])
+  })
+
+  it('produces the same recommendation it would have with consent — suppression is not scoring', async () => {
+    await recordVoiceConsultation(declinedRecording())
+
+    expect(persistRecommendationSessionMock).toHaveBeenCalledTimes(1)
+    expect(persistRecommendationSessionMock.mock.calls[0]?.[0]).toMatchObject({
+      rubricVersion: RUBRIC_VERSION,
+      answers: { local_data_storage: 'required' },
+    })
+  })
+
+  it('records all four consent decisions unchanged, so the refusal itself is auditable', async () => {
+    await recordVoiceConsultation(declinedRecording())
+
+    const insert = [...sqlOneMock.mock.calls].find((call) =>
+      /INSERT INTO voice_consultations/i.test(String(call[0])),
+    )
+    const params = (insert?.[1] ?? []) as unknown[]
+    // recording_consent is the ninth parameter; see the INSERT column order.
+    expect(params[8]).toBe(false)
+    expect(params[9]).toBeNull()
+  })
+
+  it('says on the record why the intake is thin', async () => {
+    const outcome = await recordVoiceConsultation(declinedRecording())
+
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.warnings.join(' ')).toMatch(/recording/i)
+  })
+
+  it('keeps the transcript when recording consent was given', async () => {
+    await recordVoiceConsultation(input())
+
+    expect(insertedRawIntake()?.transcript).toContain('none of which are evidence')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Redaction
+// ---------------------------------------------------------------------------
+
+/** The SQL text of every statement sent through the transaction client. */
+function clientStatements(): string[] {
+  return clientQuery.mock.calls.map((call) => String(call[0]))
+}
+
+function retainedRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: CONSULTATION_ID,
+    retention_status: 'retained',
+    raw_intake: {
+      phoneNumber: '+15551234567',
+      transcript: 'Caller said a lot of things.',
+      durationSeconds: 240,
+      informationGathered: 'free text',
+      answers: [{ question: 'local_data_storage', answer: 'required' }],
+    },
+    email: 'caller@example.com',
+    ...overrides,
+  }
+}
+
+/** Answers the SELECT with `row`, and the guarded UPDATE with `updated`. */
+function redactionDb(row: Record<string, unknown> | null, updated = [{ id: CONSULTATION_ID }]) {
+  clientQuery.mockImplementation(async (text: string) => {
+    if (/SELECT[\s\S]*FROM voice_consultations/i.test(text)) {
+      return { rows: row ? [row] : [] }
+    }
+    if (/UPDATE voice_consultations/i.test(text)) return { rows: updated }
+    return { rows: [] }
+  })
+}
+
+describe('redactConsultation', () => {
+  it('scrubs the transcript, the caller identity and the held address', async () => {
+    redactionDb(retainedRow())
+
+    const outcome = await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    expect(outcome).toMatchObject({ ok: true, code: 'redacted' })
+    const update = clientQuery.mock.calls.find((call) =>
+      /UPDATE voice_consultations/i.test(String(call[0])),
+    )
+    expect(update).toBeDefined()
+    expect(JSON.stringify(update?.[1])).not.toContain('Caller said a lot of things')
+    expect(JSON.stringify(update?.[1])).not.toContain('+15551234567')
+    expect(String(update?.[0])).toMatch(/email\s*=\s*NULL/i)
+  })
+
+  it('moves the row out of retention rather than deleting it', async () => {
+    redactionDb(retainedRow())
+
+    await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    const update = clientStatements().find((text) => /UPDATE voice_consultations/i.test(text))
+    expect(update).toMatch(/retention_status\s*=\s*'redacted'/i)
+    expect(clientStatements().some((text) => /DELETE\s+FROM/i.test(text))).toBe(false)
+  })
+
+  it('guards the write on the row still being retained, so a concurrent redaction cannot double-write', async () => {
+    redactionDb(retainedRow())
+
+    await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    const update = clientStatements().find((text) => /UPDATE voice_consultations/i.test(text))
+    expect(update).toMatch(/WHERE[\s\S]*retention_status\s*=\s*'retained'/i)
+  })
+
+  it('fails closed when the row stopped being retained between the read and the write', async () => {
+    redactionDb(retainedRow(), [])
+
+    const outcome = await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    expect(outcome).toMatchObject({ ok: false, code: 'stale_state' })
+  })
+
+  it('is inert on a row that was already redacted', async () => {
+    redactionDb(retainedRow({ retention_status: 'redacted' }))
+
+    const outcome = await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    expect(outcome).toMatchObject({ ok: true, code: 'already_redacted' })
+    expect(clientStatements().some((text) => /UPDATE voice_consultations/i.test(text))).toBe(false)
+  })
+
+  it('is inert on a row that was already purged', async () => {
+    redactionDb(retainedRow({ retention_status: 'purged' }))
+
+    const outcome = await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    expect(outcome).toMatchObject({ ok: true, code: 'already_redacted' })
+    expect(clientStatements().some((text) => /UPDATE voice_consultations/i.test(text))).toBe(false)
+  })
+
+  it('reports a missing row rather than reporting a redaction that did not happen', async () => {
+    redactionDb(null)
+
+    const outcome = await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    expect(outcome).toMatchObject({ ok: false, code: 'not_found' })
+    expect(clientStatements().some((text) => /UPDATE voice_consultations/i.test(text))).toBe(false)
+  })
+
+  it('refuses an id that is not an id without opening a transaction', async () => {
+    const outcome = await redactConsultation({ consultationId: 'not-a-uuid', actorId: ACTOR_ID })
+
+    expect(outcome).toMatchObject({ ok: false, code: 'invalid_id' })
+    expect(transactionMock).not.toHaveBeenCalled()
+  })
+
+  it('redacts a row whose stored intake no longer parses, rather than refusing to clean it up', async () => {
+    redactionDb(retainedRow({ raw_intake: { answers: 'not an array' } }))
+
+    const outcome = await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    expect(outcome).toMatchObject({ ok: true, code: 'redacted' })
+  })
+
+  it('is idempotent: running it twice leaves exactly one redaction written', async () => {
+    redactionDb(retainedRow())
+    await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    redactionDb(retainedRow({ retention_status: 'redacted' }))
+    const second = await redactConsultation({
+      consultationId: CONSULTATION_ID,
+      actorId: ACTOR_ID,
+    })
+
+    expect(second).toMatchObject({ ok: true, code: 'already_redacted' })
+    // One UPDATE across both invocations: the first redacted, the second was inert.
+    expect(clientStatements().filter((text) => /UPDATE voice_consultations/i.test(text))).toHaveLength(
+      1,
+    )
+  })
+
+  it('records who redacted what, naming the fields rather than repeating their contents', async () => {
+    redactionDb(retainedRow())
+
+    await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    const audit = clientQuery.mock.calls.find((call) => /INSERT INTO audit_log/i.test(String(call[0])))
+    expect(audit).toBeDefined()
+    const detail = JSON.stringify(audit?.[1])
+    expect(detail).toContain('transcript')
+    expect(detail).not.toContain('Caller said a lot of things')
+    expect(detail).toContain(ACTOR_ID)
+  })
+
+  it('cannot touch a claim, a source, or anything a profile is published from', async () => {
+    redactionDb(retainedRow())
+
+    await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    for (const text of clientStatements()) {
+      expect(text).not.toMatch(
+        /\b(INSERT|UPDATE|DELETE)\b[\s\S]*\b(claims|sources|claim_conflicts|platforms|profile_revisions|profile_active_revisions|voice_knowledge_releases)\b/i,
+      )
+    }
+  })
+
+  it('contacts no provider and sends no mail', async () => {
+    redactionDb(retainedRow())
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(sendEmailMock).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
+  })
+
+  it('reports a failed write as a failure rather than as a redaction', async () => {
+    transactionMock.mockRejectedValue(new Error('Neon unreachable'))
+
+    const outcome = await redactConsultation({ consultationId: CONSULTATION_ID, actorId: ACTOR_ID })
+
+    expect(outcome).toMatchObject({ ok: false, code: 'write_failed' })
   })
 })

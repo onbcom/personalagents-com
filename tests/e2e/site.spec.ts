@@ -139,6 +139,13 @@ test.describe('the admin area is not reachable without signing in', () => {
     // Intake is where unverified research enters the system; an unauthenticated
     // POST to it would be the cheapest way to put unsourced material in the queue.
     '/admin/research/new/',
+    // The report status screen carries the packet and the result submission for
+    // manual processing, and the download beside it is a route handler —
+    // reachable by URL whether or not the page that links to it ever renders.
+    // Both are checked, because guarding the page and not the handler would
+    // leave private research material behind a link rather than a session.
+    '/admin/research/33333333-3333-4333-8333-333333333333/',
+    '/admin/research/33333333-3333-4333-8333-333333333333/packet/',
     '/admin/platforms/11111111-1111-4111-8111-111111111111/publish/',
     '/admin/conflicts/',
     '/admin/conflicts/22222222-2222-4222-8222-222222222222/',

@@ -16,6 +16,11 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireOperator } from '@/lib/session'
 import { IntakeError, intakeResearchReport } from '@/lib/research/intake'
+import {
+  ProcessingError,
+  ingestResearchResult,
+  prepareNextReportPacket,
+} from '@/lib/research/processing'
 import { maxReportBytes } from '@/lib/env'
 
 export type ActionState = { ok: boolean; message: string }
@@ -164,5 +169,204 @@ export async function submitResearchReportAction(
       }
     }
     return { ok: false, message: 'The report was not stored.' }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Processing handoff
+// ---------------------------------------------------------------------------
+
+/**
+ * Ceiling on a submitted result.
+ *
+ * A result is bounded JSON — 200 findings of 4 KB excerpts is the schema's own
+ * worst case — so this is generous by an order of magnitude and still small
+ * enough that a mis-selected file is refused before it is read into memory.
+ */
+const MAX_SUBMISSION_BYTES = 2 * 1024 * 1024
+
+const UUID = z.string().uuid()
+
+/** Turns a ProcessingError into something the operator can act on. */
+function processingMessage(error: ProcessingError): string {
+  const detail = error.detail?.length ? `\n${error.detail.join('\n')}` : ''
+  return `${error.message}${detail}`
+}
+
+/**
+ * Prepares (or re-prepares) the packet for one report.
+ *
+ * Authorisation is checked here rather than inherited from the page: a server
+ * action is a POST endpoint, and the screen that rendered the button protects
+ * nothing. The report id is passed through to `prepareNextReportPacket`, whose
+ * lease statement is what actually decides whether this report is claimable —
+ * this action deliberately does not pre-check that, because a check here and a
+ * decision there is a race, and the lease is the one that must win.
+ */
+export async function prepareReportPacketAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    await requireOperator()
+    const reportId = UUID.parse(form.get('reportId'))
+
+    const prepared = await prepareNextReportPacket({ reportId })
+    if (!prepared) {
+      return {
+        ok: false,
+        message:
+          'Nothing was prepared. This report is not currently claimable — it is ' +
+          'held by a live lease, out of attempts, or in a state that does not want ' +
+          'work. Reload for its current state.',
+      }
+    }
+
+    revalidatePath('/admin/')
+
+    const captured = prepared.packet.citations.filter(
+      (citation) => citation.status === 'captured' || citation.status === 'already_captured',
+    ).length
+
+    return {
+      ok: true,
+      message:
+        `Packet ${prepared.packetSha256.slice(0, 12)}… prepared (attempt ` +
+        `${prepared.packet.lease.attempt} of ${prepared.packet.lease.maxAttempts}) with ` +
+        `${captured} of ${prepared.packet.citations.length} citation(s) captured and ` +
+        `${prepared.packet.warnings.length} warning(s). Nothing has been extracted, ` +
+        'approved, or published.',
+    }
+  } catch (error) {
+    console.error('[admin research prepare]', error)
+    if (error instanceof ProcessingError) {
+      return { ok: false, message: processingMessage(error) }
+    }
+    if (error instanceof z.ZodError) {
+      return { ok: false, message: 'That is not a valid report id.' }
+    }
+    return { ok: false, message: 'The packet was not prepared.' }
+  }
+}
+
+/**
+ * Takes one structured result back.
+ *
+ * The whole submission envelope is required, not a bare `ResearchResult`. It
+ * would be easy to accept a bare result and wrap it server-side with whatever
+ * packet is currently outstanding — and that is precisely the bug the envelope
+ * exists to prevent: a result extracted against packet A, submitted after packet
+ * B replaced it, would be silently attributed to B and validated against
+ * snapshots it was never produced from. So a bare result is refused, with the
+ * instruction to use the template.
+ *
+ * Nothing here approves or publishes. `ingestResearchResult` writes every result
+ * row with `accepted` at its false default; this action does not touch that
+ * column, does not create a claim, and does not revalidate any public path.
+ */
+export async function submitResearchResultAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const operator = await requireOperator()
+
+    const file = form.get('submissionFile')
+    const pasted = optionalString(form, 'submission')
+
+    let raw: string
+    if (file instanceof File && file.size > 0) {
+      if (file.size > MAX_SUBMISSION_BYTES) {
+        return {
+          ok: false,
+          message:
+            `That file is ${file.size} bytes, over the ${MAX_SUBMISSION_BYTES}-byte cap ` +
+            'for a submitted result. A result this large is not a result — check that ' +
+            'you selected the submission file and not the packet.',
+        }
+      }
+      raw = Buffer.from(await file.arrayBuffer()).toString('utf8')
+    } else if (pasted) {
+      raw = pasted
+    } else {
+      return { ok: false, message: 'Paste the completed submission, or attach the file.' }
+    }
+
+    let submission: unknown
+    try {
+      submission = JSON.parse(raw)
+    } catch (error) {
+      return {
+        ok: false,
+        message:
+          'That is not valid JSON, so nothing was read from it: ' +
+          `${error instanceof Error ? error.message : 'parse failed'}.`,
+      }
+    }
+
+    // A bare result is a common and honest mistake; saying so beats a schema
+    // dump about a missing `submissionVersion`.
+    if (
+      submission !== null &&
+      typeof submission === 'object' &&
+      !Array.isArray(submission) &&
+      !('submissionVersion' in submission) &&
+      'schemaVersion' in submission
+    ) {
+      return {
+        ok: false,
+        message:
+          'This is a bare result, not a submission. It has to arrive inside the ' +
+          'envelope from the template on this page, which names the packet it ' +
+          'answers — without that, a result extracted against an older packet could ' +
+          'not be told apart from one extracted against the current one.',
+      }
+    }
+
+    const outcome = await ingestResearchResult({
+      submission,
+      submittedVia: 'manual',
+      submittedBy: operator.email,
+    })
+
+    revalidatePath('/admin/')
+
+    if (outcome.duplicate) {
+      return {
+        ok: true,
+        message:
+          'This exact payload had already been submitted, so nothing was written ' +
+          `again. The existing result is ${outcome.resultId.slice(0, 8)}… ` +
+          `(v${outcome.version}).`,
+      }
+    }
+
+    if (outcome.outcome === 'repair_required') {
+      return {
+        ok: false,
+        message:
+          'The result was stored but could not be accepted, and the report is held ' +
+          `for repair:\n${outcome.exceptions.join('\n')}`,
+      }
+    }
+
+    const warnings = outcome.warnings.length
+      ? `\n\nCarried warnings you must read before approving anything:\n${outcome.warnings.join('\n')}`
+      : ''
+
+    return {
+      ok: true,
+      message:
+        `Stored result ${outcome.resultId.slice(0, 8)}… (v${outcome.version}, payload ` +
+        `sha256 ${outcome.payloadSha256.slice(0, 12)}…). Nothing is approved and ` +
+        'nothing is public: the findings are now a queue item a person owes a read, ' +
+        `and each claim is approved one at a time.${warnings}`,
+    }
+  } catch (error) {
+    console.error('[admin research result]', error)
+    if (error instanceof ProcessingError) {
+      return { ok: false, message: processingMessage(error) }
+    }
+    return { ok: false, message: 'The result was not stored.' }
   }
 }

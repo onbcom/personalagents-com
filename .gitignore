@@ -37,5 +37,8 @@ pnpm-debug.log*
 # transient runs are not
 .verification/tmp/
 
+# hermes bridge packets — private research material, never committed
+.hermes/
+
 # TypeScript incremental build cache
 *.tsbuildinfo

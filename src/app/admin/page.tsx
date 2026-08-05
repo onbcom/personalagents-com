@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { pendingClaims, pendingResults } from '@/lib/evidence/review'
 import { listJobs } from '@/lib/model-runtime/queue'
+import { describeReportProgress, listResearchReports } from '@/lib/research/status'
 import { modelRuntimeMode } from '@/lib/env'
 import { currentOperator } from '@/lib/session'
 
@@ -44,10 +45,11 @@ export default async function AdminPage() {
   const operator = await currentOperator()
   if (!operator) redirect('/admin/sign-in/')
 
-  const [results, claims, jobs] = await Promise.all([
+  const [results, claims, jobs, reports] = await Promise.all([
     load(() => pendingResults(25)),
     load(() => pendingClaims(1)),
     load(() => listJobs(undefined, 15)),
+    load(() => listResearchReports(15)),
   ])
 
   return (
@@ -116,6 +118,40 @@ export default async function AdminPage() {
           </Link>
           .
         </p>
+      ) : null}
+
+      {reports.ok && reports.value.length > 0 ? (
+        <section className="mt-16">
+          <h2 className="text-xl">Research reports in processing</h2>
+          <p className="mt-2 max-w-2xl text-space-700">
+            Submitted reports and where each one is between intake and a readable
+            result. Nothing listed here is verified or public.
+          </p>
+          <ul className="mt-6 space-y-px overflow-hidden rounded-card border border-space-200 bg-space-200">
+            {reports.value.map((report) => {
+              const progress = describeReportProgress(report)
+              return (
+                <li
+                  key={report.id}
+                  className="flex flex-wrap items-baseline justify-between gap-3 bg-white p-5"
+                >
+                  <div>
+                    <Link href={`/admin/research/${report.id}/`} className="underline">
+                      {report.platformSlug}
+                    </Link>
+                    <p className="mt-1 text-sm text-space-600">
+                      {progress.label} · {report.processingMode} · attempt{' '}
+                      {progress.attemptsUsed}/{report.maxAttempts}
+                    </p>
+                  </div>
+                  <time className="font-mono text-xs text-space-600">
+                    {report.reportDate}
+                  </time>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       ) : null}
 
       {jobs.ok && jobs.value.length > 0 ? (

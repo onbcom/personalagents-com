@@ -319,9 +319,13 @@ describe('structural uninfluenceability', () => {
     // Every direct `sql(` / `sqlOne(` call in this file must be the
     // platform-identity lookup or the session-persistence insert; nothing
     // else reads from the database in this module.
-    const calls = [...indexSource.matchAll(/\bsql(?:One)?\(\s*\n?\s*`([^`]*)`/g)].map(
-      (m) => m[1]!,
-    )
+    // The optional `<...>` matches a generic type argument (`sqlOne<{ id: string }>(`).
+    // Without it this pattern stopped matching the moment a call was typed, and
+    // a guard that matches nothing guards nothing — which is what the length
+    // assertion below exists to catch.
+    const calls = [
+      ...indexSource.matchAll(/\bsql(?:One)?(?:<[^>]*>)?\(\s*\n?\s*`([^`]*)`/g),
+    ].map((m) => m[1]!)
     expect(calls.length).toBeGreaterThan(0)
     for (const call of calls) {
       const normalized = call.replace(/\s+/g, ' ').trim()
@@ -337,6 +341,29 @@ describe('structural uninfluenceability', () => {
 // ---------------------------------------------------------------------------
 
 describe('rubric', () => {
+  it('rejects a criterion key in the underscore-prefixed reserved namespace', () => {
+    // /quiz/ carries its own state back through the query string (`_summary`,
+    // `_assist`) and strips those keys before scoring. A criterion key that
+    // collided with that namespace would be stripped too — the visitor's answer
+    // would vanish and they would be scored on a question they thought they had
+    // answered, silently. Rejecting the key at load time makes that
+    // unrepresentable rather than something a reviewer has to notice.
+    expect(() =>
+      RubricDefinitionSchema.parse({
+        criteria: [
+          {
+            key: '_summary',
+            label: 'Reserved',
+            attribute: 'x',
+            mode: 'boolean_match',
+            target: true,
+            weight: 1,
+          },
+        ],
+      }),
+    ).toThrow()
+  })
+
   it('DEFAULT_RUBRIC validates against its own schema', () => {
     expect(() => RubricDefinitionSchema.parse(DEFAULT_RUBRIC)).not.toThrow()
   })

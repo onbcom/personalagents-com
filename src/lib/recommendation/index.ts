@@ -4,8 +4,9 @@
  * talks to Postgres for the finder; `rubric.ts` and `score.ts` stay pure and
  * database-free so they can be tested without one.
  */
+import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
-import { sql } from '../db'
+import { sql, sqlOne } from '../db'
 import { publishableClaims } from '../evidence/publication'
 import {
   IMPORTANCE_LEVELS,
@@ -143,11 +144,30 @@ export function parseAnswers(
 // ---------------------------------------------------------------------------
 
 /**
+ * How long a session stays actionable. A capability that never expires is one
+ * that leaks eventually; a shortlist is worth emailing for weeks, not forever.
+ */
+const SESSION_ACCESS_TTL_MS = 30 * 24 * 60 * 60 * 1000
+
+export type IssuedSession = {
+  sessionId: string
+  /** Raw token, returned exactly once. Only its hash is stored. */
+  accessToken: string
+}
+
+/**
  * Records the answers, the rubric version that scored them, and the result —
  * so a past recommendation can be explained later exactly as it was given.
  * Deliberately takes no IP address and no email: the spec requires this
  * session to identify neither, and the column set in
  * migrations/0004_site.sql has no place to put them.
+ *
+ * Returns the session id together with a one-time access token. The token is
+ * the only thing that will later prove a caller owns this session: the id is a
+ * name and can be guessed or enumerated, so nothing that acts on a session —
+ * emailing its summary, attaching a contact request to it — may accept the id
+ * alone. Only the token's SHA-256 hash is stored (migrations/0009), so this
+ * return value is the single moment the raw token exists anywhere.
  *
  * Only ever called with a rubric that came from a real `rubric_versions` row
  * (`source: 'db'`): `rubric_version` is a foreign key to that table, and
@@ -158,17 +178,27 @@ export async function persistRecommendationSession(params: {
   rubricVersion: string
   answers: AnswerMap
   result: RecommendationResult
-}): Promise<void> {
-  await sql(
-    `INSERT INTO recommendation_sessions (rubric_version, answers, result, option_count)
-     VALUES ($1, $2::jsonb, $3::jsonb, $4)`,
+}): Promise<IssuedSession> {
+  const accessToken = randomBytes(32).toString('hex')
+  const expiresAt = new Date(Date.now() + SESSION_ACCESS_TTL_MS)
+
+  const row = await sqlOne<{ id: string }>(
+    `INSERT INTO recommendation_sessions
+       (rubric_version, answers, result, option_count, access_token_sha256, access_expires_at)
+     VALUES ($1, $2::jsonb, $3::jsonb, $4, $5, $6)
+     RETURNING id`,
     [
       params.rubricVersion,
       JSON.stringify(params.answers),
       JSON.stringify(params.result),
       params.result.options.length,
+      createHash('sha256').update(accessToken).digest('hex'),
+      expiresAt,
     ],
   )
+  if (!row) throw new Error('recommendation_sessions insert returned no row')
+
+  return { sessionId: row.id, accessToken }
 }
 
 // ---------------------------------------------------------------------------
@@ -184,6 +214,13 @@ export type FinderRun =
       rubric: RubricDefinition
       answers: AnswerMap
       result: RecommendationResult
+      /**
+       * Present only when the session was actually recorded. Null means the
+       * finder ran against the in-memory default rubric (nothing to persist)
+       * or the insert failed — either way there is no session to email, and
+       * the page must not offer to.
+       */
+      session: IssuedSession | null
     }
 
 /**
@@ -228,9 +265,10 @@ export async function runFinder(
 
   const result = computeRecommendation(claims, rubric.definition, parsed.answers)
 
+  let session: IssuedSession | null = null
   if (rubric.source === 'db') {
     try {
-      await persistRecommendationSession({
+      session = await persistRecommendationSession({
         rubricVersion: rubric.version,
         answers: parsed.answers,
         result,
@@ -249,5 +287,6 @@ export async function runFinder(
     rubric: rubric.definition,
     answers: parsed.answers,
     result,
+    session,
   }
 }

@@ -33,8 +33,22 @@ export const SCORING_MODES = [
 export type ScoringMode = (typeof SCORING_MODES)[number]
 
 const CriterionBase = z.object({
-  /** Stable identifier, used as the answer key and as the question's form field name. */
-  key: z.string().min(1),
+  /**
+   * Stable identifier, used as the answer key and as the question's form field
+   * name.
+   *
+   * Underscore-prefixed names are reserved: /quiz/ round-trips its own state
+   * through the query string under `_`-prefixed keys and strips them before
+   * scoring. A criterion sharing that namespace would have its answer stripped
+   * along with them, so the visitor would be scored as having skipped a
+   * question they actually answered — silently, with a plausible-looking
+   * result. Rejecting the key here makes that impossible instead of leaving it
+   * to be noticed.
+   */
+  key: z
+    .string()
+    .min(1)
+    .regex(/^[a-z][a-z0-9_]*$/, 'must start with a letter and use only a-z, 0-9 and _'),
   /** Public-facing question/criterion label. */
   label: z.string().min(1),
   /** The claim `attribute` this criterion reads. One criterion, one attribute. */

@@ -60,9 +60,14 @@ export default async function AdminPage() {
             <code className="font-mono text-sm">{modelRuntimeMode()}</code>.
           </p>
         </div>
-        <Link href="/admin/claims/" className="text-sm underline">
-          Claims awaiting approval
-        </Link>
+        <div className="flex flex-wrap gap-5">
+          <Link href="/admin/claims/" className="text-sm underline">
+            Claims awaiting approval
+          </Link>
+          <Link href="/admin/conflicts/" className="text-sm underline">
+            Conflicts awaiting a decision
+          </Link>
+        </div>
       </header>
 
       {!results.ok ? (

@@ -128,10 +128,17 @@ test.describe('the admin area is not reachable without signing in', () => {
   // one would leave the highest-consequence screen unverified. The uuid need not
   // exist: an anonymous request must be turned away before anything is read, so
   // a redirect is the only correct answer either way.
+  //
+  // The conflict screens are here for the same reason. They show the source
+  // excerpt behind every claim — reviewer-only material that never reaches a
+  // public page — and the detail route is parameterised, so both the list and a
+  // parameterised id are checked rather than one standing in for the other.
   for (const urlPath of [
     '/admin/',
     '/admin/claims/',
     '/admin/platforms/11111111-1111-4111-8111-111111111111/publish/',
+    '/admin/conflicts/',
+    '/admin/conflicts/22222222-2222-4222-8222-222222222222/',
   ]) {
     test(`redirects ${urlPath} to sign-in`, async ({ page }) => {
       await page.goto(urlPath, { waitUntil: 'networkidle' })

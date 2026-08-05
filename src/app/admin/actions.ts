@@ -23,6 +23,7 @@ import {
   setPlatformStatus,
   withdrawClaim,
 } from '@/lib/evidence/review'
+import { resolveConflict } from '@/lib/evidence/publication'
 import { submitJobResult } from '@/lib/model-runtime/queue'
 import {
   createProfileRevision,
@@ -182,6 +183,69 @@ export async function setPlatformStatusAction(
     return { ok: true, message: `Platform is now ${status}.` }
   } catch (error) {
     return toMessage(error, 'Could not change the platform status.')
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Conflicts
+// ---------------------------------------------------------------------------
+
+/** A sha256 digest as `conflictStateToken` produces it. */
+const StateToken = z.string().regex(/^[0-9a-f]{64}$/)
+
+/**
+ * Closes a conflict between two claims that disagree.
+ *
+ * `requireOperator`, not `requirePublisher`: resolving a conflict approves
+ * nothing and publishes nothing — see `resolveConflict` — and the most it does
+ * to a claim is withdraw it, which `withdrawClaimAction` already entrusts to a
+ * reviewer. Requiring the publisher role here would mean the person who reads
+ * the evidence is not the person allowed to say what it shows.
+ *
+ * The choice names a side rather than a claim id, and the id is resolved from
+ * the conflict row inside the transaction, so this action cannot be made to
+ * withdraw a claim that has nothing to do with the conflict. The state token is
+ * passed through byte for byte: it is the operator's assertion about which
+ * evidence they read, and rewriting or regenerating it here would answer the
+ * question the core is asking.
+ */
+export async function resolveConflictAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const operator = await requireOperator()
+    const conflictId = Uuid.parse(form.get('conflictId'))
+    const choice = z
+      .enum(['withdraw_a', 'withdraw_b', 'keep_both'])
+      .parse(form.get('choice'))
+    const resolution = Reason.parse(form.get('reason'))
+    const expectedStateToken = StateToken.parse(form.get('stateToken'))
+
+    const outcome = await resolveConflict({
+      conflictId,
+      resolvedBy: operator.id,
+      resolution,
+      choice,
+      expectedStateToken,
+    })
+
+    // Only admin surfaces. A visitor reads a frozen revision document, so
+    // closing a conflict changes nothing public until a new revision is built
+    // and a person approves it.
+    revalidatePath('/admin/conflicts/')
+    revalidatePath(`/admin/conflicts/${conflictId}/`)
+    revalidatePath('/admin/')
+
+    return {
+      ok: true,
+      message: outcome.withdrawnClaimId
+        ? 'Conflict closed. The losing claim is withdrawn and stays in the record; ' +
+          'the other one is unchanged and still needs review like any other.'
+        : 'Conflict closed with both claims kept. Neither was changed.',
+    }
+  } catch (error) {
+    return toMessage(error, 'Could not close the conflict.')
   }
 }
 

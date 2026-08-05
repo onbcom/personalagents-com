@@ -22,7 +22,11 @@
 import { claimStaleness } from '../evidence/publication'
 import type { ProfileSectionKey } from './document'
 import { renderProfile, type ProfileFact } from './document'
-import { activeProfileDocument, type ActiveProfile } from './revisions'
+import {
+  activeProfileDocument,
+  activeProfileDocuments,
+  type ActiveProfile,
+} from './revisions'
 
 /**
  * The slug shape the public URL space contains.
@@ -121,6 +125,37 @@ export type PublicProfileView = {
     newestVerifiedLabel: string | null
     oldestVerifiedLabel: string | null
   }
+  /**
+   * Approved facts held back over a source disagreement.
+   *
+   * Carried as a number as well as a notice because the directory has to
+   * disclose it on a card, where there is no room for the sentence — and
+   * because a listing that recomputed it from the notice text would be reading
+   * prose to decide what to publish.
+   */
+  withheldConflictCount: number
+  isFullyCurrent: boolean
+}
+
+/**
+ * What a listing may say about a profile.
+ *
+ * A summary is not a shortened view: it is a separate, smaller set of fields
+ * copied out by name. A directory card states how much evidence stands behind a
+ * page and how current it is — never a fact about the product, which belongs on
+ * the profile with its source next to it.
+ */
+export type PublicProfileSummary = {
+  slug: string
+  name: string
+  vendor: string | null
+  path: string
+  factCount: number
+  sourceCount: number
+  publishedAt: string
+  publishedLabel: string
+  newestVerifiedLabel: string | null
+  withheldConflictCount: number
   isFullyCurrent: boolean
 }
 
@@ -313,6 +348,7 @@ export function toPublicProfileView(
       withheldExpired,
       expiring,
     }),
+    withheldConflictCount: rendered.warnings.conflictedClaims,
     evidence: {
       factCount,
       sourceCount: sources.length,
@@ -326,6 +362,79 @@ export function toPublicProfileView(
     isFullyCurrent:
       rendered.isFullyCurrent && withheldExpired === 0 && factCount === rendered.factCount,
   }
+}
+
+// ---------------------------------------------------------------------------
+// The publishability rule
+// ---------------------------------------------------------------------------
+
+/**
+ * The view for an active revision, or null when it may not be public today.
+ *
+ * This is the single rule behind three surfaces: the route serves what this
+ * returns, the directory links it, and the sitemap indexes it. Keeping it in
+ * one function is not tidiness — a listing built on a looser rule (say, "a
+ * revision is pointed at") would link and submit URLs that the route answers
+ * with 404, which is a crawler being told a page exists that does not.
+ *
+ * A revision whose every fact has expired is still approved and still active,
+ * but there is nothing in it that may be stated today. Publishing the shell —
+ * every section reading "Not publicly confirmed." — would present the absence
+ * of current evidence as a finding about the product. A source disagreement is
+ * different, and deliberately not disqualifying: the rest of the page is still
+ * supported, so the profile stays public and says what it is holding back.
+ */
+export function publishableProfileView(
+  active: ActiveProfile,
+  now: Date = new Date(),
+): PublicProfileView | null {
+  const view = toPublicProfileView(active, now)
+  if (view.evidence.factCount === 0) return null
+  return view
+}
+
+function toSummary(view: PublicProfileView): PublicProfileSummary {
+  return {
+    slug: view.slug,
+    name: view.name,
+    vendor: view.vendor,
+    path: view.canonicalPath,
+    factCount: view.evidence.factCount,
+    sourceCount: view.evidence.sourceCount,
+    publishedAt: view.publishedAt,
+    publishedLabel: view.publishedLabel,
+    newestVerifiedLabel: view.evidence.newestVerifiedLabel,
+    withheldConflictCount: view.withheldConflictCount,
+    isFullyCurrent: view.isFullyCurrent,
+  }
+}
+
+/**
+ * Every profile a page may link to, in slug order.
+ *
+ * The directory and the sitemap both render from this, so both inherit the
+ * route's rule and the same degradation. An unreachable database yields an
+ * empty list rather than an exception: the directory falls back to the static
+ * content it already had, and the sitemap to its static paths. Losing the
+ * profile links for the duration of an outage is a smaller failure than a
+ * directory that 500s or a build that cannot emit a sitemap — and neither
+ * surface may guess at profiles it cannot confirm.
+ */
+export async function listPublicProfiles(
+  now: Date = new Date(),
+): Promise<PublicProfileSummary[]> {
+  let actives: ActiveProfile[]
+  try {
+    actives = await activeProfileDocuments()
+  } catch (error) {
+    console.error('[profile] could not list active profiles; serving none', { error })
+    return []
+  }
+
+  return actives.flatMap((active) => {
+    const view = publishableProfileView(active, now)
+    return view ? [toSummary(view)] : []
+  })
 }
 
 /**
@@ -361,13 +470,5 @@ export async function loadPublicProfile(
 
   if (!active) return null
 
-  const view = toPublicProfileView(active, now)
-
-  // A revision whose every fact has expired is still approved and still active,
-  // but there is nothing in it that may be stated today. Publishing the shell —
-  // every section reading "Not publicly confirmed." — would present the absence
-  // of current evidence as a finding about the product.
-  if (view.evidence.factCount === 0) return null
-
-  return view
+  return publishableProfileView(active, now)
 }

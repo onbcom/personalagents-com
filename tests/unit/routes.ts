@@ -47,8 +47,8 @@ const UNENUMERABLE_PUBLIC_PREFIXES: Readonly<Record<string, string>> = {
   // Platform profiles are served from profile_active_revisions at request
   // time (src/app/agents/[slug]/page.tsx sets dynamic = 'force-dynamic'), so
   // the set of live slugs is not knowable from the repository. Nothing links
-  // to one by hand; the directory will link to them from the same query that
-  // decides they exist.
+  // to one by hand; the directory and the sitemap link to them from the same
+  // call that decides they exist (listPublicProfiles).
   '/agents':
     'platform profile slugs live in the database and are resolved per request',
 }

@@ -47,9 +47,9 @@ import type { PublishableClaim } from '../../src/lib/evidence/publication'
 import {
   ProfileError,
   activeProfileDocument,
+  activeProfileDocuments,
   createProfileRevision,
   publishProfileRevision,
-  publishedProfileSlugs,
   rollbackProfile,
 } from '../../src/lib/profile/revisions'
 
@@ -428,13 +428,63 @@ describe('activeProfileDocument — the only public read path', () => {
   })
 })
 
-describe('publishedProfileSlugs', () => {
-  it('lists only slugs with an active published revision', async () => {
-    sqlMock.mockResolvedValue([{ slug: 'example-agent' }])
-    expect(await publishedProfileSlugs()).toEqual(['example-agent'])
+/**
+ * The listing read path.
+ *
+ * It returns documents rather than slugs on purpose. A slug list can only say
+ * that a pointer exists, which is not the same question the public route
+ * answers — the route also refuses an unparseable document and a revision with
+ * nothing current left in it. Anything that links or indexes a profile has to
+ * apply the route's rule, and it cannot do that without the document.
+ */
+describe('activeProfileDocuments — the listing read path', () => {
+  it('returns the parsed document for every active published revision', async () => {
+    sqlMock.mockResolvedValue([
+      {
+        revision_id: REVISION_ID,
+        document: documentFor([claim()]),
+        published_at: new Date('2026-08-05T00:00:00.000Z'),
+      },
+    ])
+
+    const actives = await activeProfileDocuments()
+    expect(actives).toHaveLength(1)
+    expect(actives[0]?.revisionId).toBe(REVISION_ID)
+    expect(actives[0]?.document.platform.slug).toBe('example-agent')
+  })
+
+  it('applies the same visibility filters as the single-profile read, and no others', async () => {
+    sqlMock.mockResolvedValue([])
+    await activeProfileDocuments()
 
     const text = String(sqlMock.mock.calls[0]?.[0])
     expect(text).toMatch(/FROM profile_active_revisions/)
     expect(text).toContain("p.status = 'published'")
+    expect(text).toContain('p.withdrawn_at IS NULL')
+    expect(text).toContain("r.state = 'published'")
+    expect(text).not.toMatch(/\bclaims\b|\bsources\b|claim_conflicts/)
+  })
+
+  it('drops a row whose stored document no longer parses instead of failing the list', async () => {
+    // One corrupt revision must not empty the directory. It is excluded on
+    // exactly the grounds the route excludes it, and the rest still list.
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    sqlMock.mockResolvedValue([
+      {
+        revision_id: REVISION_ID,
+        document: { schemaVersion: 'profile-document/1', sections: 'not a list' },
+        published_at: new Date(),
+      },
+      {
+        revision_id: REVISION_ID,
+        document: documentFor([claim()]),
+        published_at: new Date('2026-08-05T00:00:00.000Z'),
+      },
+    ])
+
+    const actives = await activeProfileDocuments()
+    expect(actives).toHaveLength(1)
+    expect(consoleError).toHaveBeenCalled()
+    consoleError.mockRestore()
   })
 })

@@ -503,10 +503,29 @@ export async function activeProfileDocument(slug: string): Promise<ActiveProfile
   }
 }
 
-/** Slugs with a live public profile — for sitemaps, indexes, and link checks. */
-export async function publishedProfileSlugs(): Promise<string[]> {
-  const rows = await sql<{ slug: string }>(
-    `SELECT p.slug
+/**
+ * Every active profile, for the surfaces that list them.
+ *
+ * Returns documents rather than slugs, and that is the whole point. A slug list
+ * answers "is a revision pointed at?", which is not the question the directory
+ * and the sitemap are really asking — they are promising that the URL they emit
+ * resolves, and `activeProfileDocument`'s caller refuses a document that no
+ * longer parses, while `loadPublicProfile` additionally refuses a revision with
+ * nothing current left in it. Handing back the document lets one predicate
+ * decide linkability, indexability, and what the route serves, so the three
+ * cannot drift apart into links that 404.
+ *
+ * A row whose document fails validation is dropped, not thrown: one corrupt
+ * revision must not empty the directory, and it is excluded on exactly the
+ * grounds the route excludes it.
+ */
+export async function activeProfileDocuments(): Promise<ActiveProfile[]> {
+  const rows = await sql<{
+    revision_id: string
+    document: unknown
+    published_at: Date
+  }>(
+    `SELECT a.revision_id, r.document, r.published_at
        FROM profile_active_revisions a
        JOIN profile_revisions r ON r.id = a.revision_id
        JOIN platforms p ON p.id = a.platform_id
@@ -515,5 +534,22 @@ export async function publishedProfileSlugs(): Promise<string[]> {
         AND r.state = 'published'
       ORDER BY p.slug`,
   )
-  return rows.map((row) => row.slug)
+
+  return rows.flatMap((row) => {
+    const parsed = parseProfileDocument(row.document)
+    if (!parsed.ok) {
+      console.error('[profile] stored document failed validation; withholding listing', {
+        revisionId: row.revision_id,
+        issues: parsed.issues,
+      })
+      return []
+    }
+    return [
+      {
+        revisionId: row.revision_id,
+        document: parsed.value,
+        publishedAt: row.published_at,
+      },
+    ]
+  })
 }

@@ -16,12 +16,14 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { activeProfileDocumentMock } = vi.hoisted(() => ({
+const { activeProfileDocumentMock, activeProfileDocumentsMock } = vi.hoisted(() => ({
   activeProfileDocumentMock: vi.fn(),
+  activeProfileDocumentsMock: vi.fn(),
 }))
 
 vi.mock('../../src/lib/profile/revisions', () => ({
   activeProfileDocument: activeProfileDocumentMock,
+  activeProfileDocuments: activeProfileDocumentsMock,
 }))
 
 import { buildProfileDocument } from '../../src/lib/profile/document'
@@ -29,6 +31,7 @@ import type { PublishableClaim } from '../../src/lib/evidence/publication'
 import {
   MAX_PROFILE_SLUG_LENGTH,
   isValidProfileSlug,
+  listPublicProfiles,
   loadPublicProfile,
   toPublicProfileView,
 } from '../../src/lib/profile/public-page'
@@ -95,6 +98,27 @@ function activeFor(
   return {
     revisionId: REVISION_ID,
     document: documentFor(claims, withheld),
+    publishedAt: new Date('2026-08-01T00:00:00.000Z'),
+  }
+}
+
+/**
+ * The same fixture for a named platform, so a listing test can hold more than
+ * one profile and still tell them apart.
+ */
+function activeForPlatform(
+  platform: { slug: string; name: string },
+  claims: PublishableClaim[],
+  withheld = { conflicted: 0, expired: 0 },
+) {
+  return {
+    revisionId: REVISION_ID,
+    document: buildProfileDocument({
+      platform: { ...PLATFORM, slug: platform.slug, name: platform.name },
+      claims,
+      withheld,
+      now: new Date('2026-08-01T00:00:00.000Z'),
+    }),
     publishedAt: new Date('2026-08-01T00:00:00.000Z'),
   }
 }
@@ -400,5 +424,108 @@ describe('nothing but approved public facts reaches the view', () => {
     const facts = view.sections.flatMap((s) => s.facts)
     expect(facts).toHaveLength(0)
     expect(JSON.stringify(view)).not.toContain('javascript:')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 5. One publishability rule
+// ---------------------------------------------------------------------------
+
+/**
+ * The directory, the sitemap, and the route answer the same question.
+ *
+ * Listing a profile is a promise that the URL resolves. The pointer state alone
+ * cannot make that promise: `loadPublicProfile` also refuses a revision whose
+ * stored document no longer validates and one whose every fact has expired, so
+ * a listing built on "has an active published revision" would link and index
+ * pages that 404. These tests hold the two surfaces to a single predicate.
+ */
+describe('listPublicProfiles lists only what the route would serve', () => {
+  it('lists a profile whose active revision still has a current fact', async () => {
+    activeProfileDocumentsMock.mockResolvedValue([activeFor([claim()])])
+
+    const listed = await listPublicProfiles(NOW)
+    expect(listed).toHaveLength(1)
+    expect(listed[0]).toMatchObject({
+      slug: 'example-agent',
+      name: 'Example Agent',
+      vendor: 'Example Inc.',
+      path: '/agents/example-agent/',
+      factCount: 1,
+      sourceCount: 1,
+      withheldConflictCount: 0,
+    })
+    expect(listed[0]?.publishedLabel).toBe('1 August 2026')
+  })
+
+  it('omits a profile whose every fact has expired, because the route 404s it', async () => {
+    const expired = activeFor([claim({ expiresAt: new Date(NOW.getTime() - DAY) })])
+    activeProfileDocumentsMock.mockResolvedValue([expired])
+    activeProfileDocumentMock.mockResolvedValue(expired)
+
+    expect(await listPublicProfiles(NOW)).toEqual([])
+    expect(await loadPublicProfile('example-agent', NOW)).toBeNull()
+  })
+
+  it('agrees with the route on every profile it is given', async () => {
+    // The property the whole unit exists for: listed if and only if served.
+    const fixtures = [
+      activeForPlatform({ slug: 'current-agent', name: 'Current Agent' }, [claim()]),
+      activeForPlatform({ slug: 'expired-agent', name: 'Expired Agent' }, [
+        claim({ expiresAt: new Date(NOW.getTime() - DAY) }),
+      ]),
+      activeForPlatform(
+        { slug: 'conflicted-agent', name: 'Conflicted Agent' },
+        [claim()],
+        { conflicted: 2, expired: 0 },
+      ),
+    ]
+
+    activeProfileDocumentsMock.mockResolvedValue(fixtures)
+    const listedSlugs = (await listPublicProfiles(NOW)).map((p) => p.slug)
+
+    for (const fixture of fixtures) {
+      activeProfileDocumentMock.mockResolvedValue(fixture)
+      const served = (await loadPublicProfile(fixture.document.platform.slug, NOW)) !== null
+      expect(listedSlugs.includes(fixture.document.platform.slug)).toBe(served)
+    }
+  })
+
+  it('keeps a conflicted profile listed, and says how many facts are withheld', async () => {
+    // A source disagreement is not a reason to hide the platform. It is a
+    // reason to say, on the card itself, that the page is not showing
+    // everything the revision contains.
+    activeProfileDocumentsMock.mockResolvedValue([
+      activeFor([claim()], { conflicted: 2, expired: 0 }),
+    ])
+
+    const listed = await listPublicProfiles(NOW)
+    expect(listed).toHaveLength(1)
+    expect(listed[0]?.withheldConflictCount).toBe(2)
+    expect(listed[0]?.isFullyCurrent).toBe(false)
+  })
+
+  it('degrades to an empty list when Neon is unreachable, rather than throwing', async () => {
+    // The directory and the sitemap both render from this. An outage must cost
+    // the profile links, not the page.
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    activeProfileDocumentsMock.mockRejectedValue(
+      new Error('connection to server at "10.0.0.4", port 5432 failed'),
+    )
+
+    await expect(listPublicProfiles(NOW)).resolves.toEqual([])
+    expect(consoleError).toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+
+  it('carries nothing reviewer-only onto a directory card', async () => {
+    activeProfileDocumentsMock.mockResolvedValue([
+      activeFor([claim()], { conflicted: 1, expired: 1 }),
+    ])
+
+    const serialised = JSON.stringify(await listPublicProfiles(NOW))
+    expect(serialised).not.toContain('REVIEWER_ONLY_EXCERPT_do_not_publish')
+    expect(serialised).not.toContain('PRIVATE_R2_KEY_do_not_publish')
+    expect(serialised).not.toContain(PLATFORM_ID)
   })
 })

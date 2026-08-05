@@ -21,6 +21,71 @@ import { sql } from './db'
 
 export type OperatorRole = 'reviewer' | 'operator'
 
+/** The only OAuth provider this application configures. */
+const EXPECTED_PROVIDER = 'google'
+
+/**
+ * Trims and lower-cases an address that arrived as untyped data.
+ *
+ * Returns null for anything that is not a non-empty string, so a caller can
+ * never compare `undefined` with `undefined` and conclude two addresses agree.
+ */
+function normaliseEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const normalised = value.trim().toLowerCase()
+  return normalised === '' ? null : normalised
+}
+
+/**
+ * Decides whether the identity Google presented may proceed to the allowlist.
+ *
+ * The allowlist answers "which address may sign in". This answers the two
+ * questions that have to be settled first:
+ *
+ *   1. Did Google actually verify the address? An account can assert an `email`
+ *      it never confirmed, so an unverified address proves nothing about who
+ *      controls it — and an operator's address is precisely the one an attacker
+ *      would want to assert.
+ *   2. Is it the same address the session would be created for? The OAuth
+ *      profile and the user record NextAuth is about to persist are separate
+ *      objects; if they are allowed to disagree, a verified stranger's profile
+ *      can escort an operator's user record through the gate.
+ *
+ * `profile` is typed `unknown` deliberately. next-auth's `Profile` does not
+ * declare `email_verified`, and a field this decision rests on must be checked
+ * at runtime rather than asserted into existence at compile time. Only the
+ * boolean `true` is accepted: the string `'true'` and the number `1` are what a
+ * loosely encoded or tampered-with payload looks like, and both are truthy.
+ *
+ * Fails CLOSED on every unexpected shape.
+ */
+export function isVerifiedGoogleIdentity(params: {
+  user: { email?: string | null }
+  account?: { provider?: string | null } | null
+  profile?: unknown
+}): boolean {
+  if (!params.account || params.account.provider !== EXPECTED_PROVIDER) {
+    return false
+  }
+
+  const { profile } = params
+  if (
+    typeof profile !== 'object' ||
+    profile === null ||
+    Array.isArray(profile)
+  ) {
+    return false
+  }
+
+  const claims = profile as Record<string, unknown>
+  if (claims.email_verified !== true) return false
+
+  const verified = normaliseEmail(claims.email)
+  const signingIn = normaliseEmail(params.user.email)
+
+  return verified !== null && verified === signingIn
+}
+
 /**
  * Looks up an address in the operator allowlist table.
  *
@@ -124,9 +189,15 @@ export function authOptions(): NextAuthOptions {
     },
 
     callbacks: {
-      async signIn({ user }) {
+      async signIn({ user, account, profile }) {
         // Google asserts the address; we still require it to be verified, since
         // an unverified address proves nothing about who controls it.
+        //
+        // This runs before the allowlist so that a refusal costs no database
+        // query — the first query is also the first step towards a persisted
+        // user, account, or session row.
+        if (!isVerifiedGoogleIdentity({ user, account, profile })) return false
+
         const { allowed } = await isAuthorised(user.email)
         return allowed
       },

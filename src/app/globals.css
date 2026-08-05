@@ -1,0 +1,103 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens derived from DESIGN.md, which is the design source of truth
+ * for this project. Values are declared once here and consumed as Tailwind
+ * utilities; no component may hard-code a hex value.
+ */
+@theme {
+  --color-space-950: #0f172a;
+  --color-space-900: #16213c;
+  --color-space-800: #1e293b;
+  --color-space-700: #334155;
+  --color-space-500: #64748b;
+  --color-space-300: #cbd5e1;
+  --color-space-200: #e2e8f0;
+  --color-space-100: #f1f5f9;
+  --color-space-50: #f8fafc;
+
+  --color-kinetic-600: #0d9488;
+  --color-kinetic-500: #14b8a6;
+  --color-kinetic-400: #2dd4bf;
+  --color-kinetic-300: #5eead4;
+
+  --color-neural-600: #7c3aed;
+  --color-neural-500: #8b5cf6;
+  --color-neural-400: #a78bfa;
+
+  --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --radius-card: 1.5rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-space-50);
+    color: var(--color-space-800);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    text-wrap: balance;
+    color: var(--color-space-950);
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Visible, non-suppressed focus. Keyboard users are not second class. */
+  :focus-visible {
+    outline: 3px solid var(--color-kinetic-600);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Skip link: present in the DOM, revealed on focus. */
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 100;
+    padding: 0.75rem 1.25rem;
+    background: var(--color-space-950);
+    color: white;
+    border-radius: 0 0 0.5rem 0;
+  }
+
+  .skip-link:focus {
+    left: 0;
+  }
+}

@@ -35,6 +35,14 @@ const E2E_AUTH_ENV = {
   AUTH_GOOGLE_ID: process.env.AUTH_GOOGLE_ID ?? 'e2e-placeholder-not-a-real-client-id',
   AUTH_GOOGLE_SECRET:
     process.env.AUTH_GOOGLE_SECRET ?? 'e2e-placeholder-not-a-real-client-secret',
+  // Silences the [next-auth][warn][NEXTAUTH_URL] the suite emitted on every
+  // run. NextAuth falls back to guessing its own origin when this is unset,
+  // and a warning that is always present is a warning nobody reads — it would
+  // hide a real one later. This is the loopback address Playwright is already
+  // driving, so it is a non-secret restatement of where the test server lives,
+  // not new configuration. Production sets its own; a deploy run supplies
+  // E2E_BASE_URL, in which case webServer (and this whole object) is unused.
+  NEXTAUTH_URL: process.env.NEXTAUTH_URL ?? baseURL,
 }
 
 export default defineConfig({

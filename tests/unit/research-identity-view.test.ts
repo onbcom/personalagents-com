@@ -29,6 +29,7 @@ import { join } from 'node:path'
 import {
   abbreviateDigest,
   abbreviateId,
+  describeProcessingEligibility,
   describeReportIdentity,
   describeReportProgress,
 } from '../../src/lib/research/status'
@@ -264,6 +265,178 @@ describe('the buttons a blocked report is offered', () => {
         packetPreparedAt: new Date(NOW.getTime() - 60_000),
       }).canSubmit,
     ).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// What the screen says about extraction
+// ---------------------------------------------------------------------------
+
+/**
+ * The eligibility lines, which are the two sentences an operator reads directly
+ * under the header that says what phase the report is in.
+ *
+ * `eligibleForProcessing` covers the report-state half of the lease predicate
+ * and nothing else, by design. The failure these tests exist to prevent is that
+ * half being rendered as an answer to the whole question: a dead-lettered
+ * report is still `pending`/`repair_required` and still current, so the
+ * identity flag is true while the job will never be leased again — and the
+ * screen would say the report may be processed one line under a header saying
+ * it will not be retried.
+ *
+ * The rule asserted throughout: the preparation line says Yes when, and only
+ * when, `canPrepare` says Yes. Anything else and the panel disagrees with the
+ * control rendered from the same flag.
+ */
+function lines(
+  identityOverrides: Partial<Parameters<typeof describeReportIdentity>[0]> = {},
+  progressOverrides: Partial<Parameters<typeof describeReportProgress>[0]> = {},
+) {
+  const view = identity(identityOverrides)
+  const state = progress(progressOverrides)
+  return {
+    identityView: view,
+    progressView: state,
+    ...describeProcessingEligibility(view, state),
+  }
+}
+
+describe('what an operator is told about extraction', () => {
+  it('does not tell an operator a dead-lettered report may be processed', () => {
+    // The reviewer's reproduction, exactly: repair_required and current, so the
+    // identity half says yes, with every attempt spent and the job dead.
+    const view = lines(
+      { intakeState: 'repair_required' },
+      { intakeState: 'repair_required', jobStatus: 'dead_letter', attempts: 3, maxAttempts: 3 },
+    )
+
+    expect(view.progressView.phase).toBe('dead_letter')
+    expect(view.identityView.eligibleForProcessing).toBe(true)
+    expect(view.progressView.canPrepare).toBe(false)
+
+    // The identity line may not be read as a promise that extraction happens.
+    expect(view.identityAnswer).not.toMatch(/\byes\b/i)
+    expect(view.preparable).toBe(false)
+    expect(view.preparationAnswer).toMatch(/^No —/)
+    expect(view.preparationAnswer).toMatch(/dead-lettered/i)
+    expect(view.preparationAnswer).not.toMatch(/\byes\b/i)
+  })
+
+  // `repair_required` keeps its own phase — the report still needs repair, and
+  // that outranks the attempt count in the header — so the exhausted attempts
+  // are visible only in these lines. That is the case the wording has to carry.
+  it.each([
+    ['pending', 'attempts_exhausted'],
+    ['repair_required', 'repair_required'],
+  ])(
+    'does not tell an operator a %s report with no attempts left may be processed',
+    (intakeState, phase) => {
+      const view = lines(
+        { intakeState },
+        { intakeState, jobStatus: 'pending', attempts: 3, maxAttempts: 3 },
+      )
+
+      expect(view.progressView.phase).toBe(phase)
+      expect(view.identityView.eligibleForProcessing).toBe(true)
+      expect(view.progressView.canPrepare).toBe(false)
+      expect(view.preparationAnswer).toBe('No — no attempts remain on this job.')
+      expect(view.identityAnswer).not.toMatch(/\byes\b/i)
+    },
+  )
+
+  it('says yes only when the job can actually be leased', () => {
+    const view = lines({ intakeState: 'pending' }, { intakeState: 'pending' })
+    expect(view.progressView.canPrepare).toBe(true)
+    expect(view.preparable).toBe(true)
+    expect(view.preparationAnswer).toMatch(/^Yes —/)
+    expect(view.identityPermits).toBe(true)
+    expect(view.identityAnswer).not.toMatch(/^No/)
+  })
+
+  /**
+   * The point of splitting the two lines is that neither answer swallows the
+   * other. A held report is refused on identity whatever the job says, and the
+   * hold has to remain the reason given — an operator sent to look at attempts
+   * on a quarantined report is looking in the wrong place.
+   */
+  it('keeps an identity hold as the stated reason, whatever the job is doing', () => {
+    const held: Partial<Parameters<typeof describeReportIdentity>[0]>[] = [
+      { intakeState: 'quarantined', quarantineReason: 'Duplicate bytes.' },
+      { intakeState: 'rejected' },
+      {
+        intakeState: 'pending',
+        supersededAt: new Date('2026-08-04T09:30:00.000Z'),
+        supersededByReportId: OTHER_REPORT,
+      },
+    ]
+
+    for (const overrides of held) {
+      const view = lines(overrides, {
+        intakeState: overrides.intakeState,
+        supersededAt: overrides.supersededAt ?? null,
+      })
+
+      expect(view.identityPermits).toBe(false)
+      expect(view.identityAnswer).toBe('No — nothing will be extracted from it.')
+      expect(view.preparable).toBe(false)
+      expect(view.preparationAnswer).toBe('No — its identity blocks it.')
+    }
+  })
+
+  it('names the intake state, not a hold, when nothing is held', () => {
+    // An accepted report is current — it is not blocked — but it is not in a
+    // state a worker leases, and saying "its identity blocks it" would be false.
+    const view = lines({ intakeState: 'accepted' }, { intakeState: 'accepted' })
+    expect(view.identityView.blocked).toBe(false)
+    expect(view.identityPermits).toBe(false)
+    expect(view.preparationAnswer).toBe(
+      'No — its intake state is not one a worker can lease.',
+    )
+  })
+
+  it('says a live lease is what stops it, not the report', () => {
+    const view = lines(
+      { intakeState: 'pending' },
+      {
+        intakeState: 'pending',
+        jobStatus: 'leased',
+        leaseExpiresAt: new Date(NOW.getTime() + 60_000),
+      },
+    )
+    expect(view.progressView.leaseLive).toBe(true)
+    expect(view.preparationAnswer).toBe('No — a worker holds the lease.')
+  })
+
+  /**
+   * The invariant, over every combination the two halves can be in: the
+   * rendered line agrees with the flag the Prepare control is rendered from.
+   * The defect this replaces passed every test in this file precisely because
+   * no case varied the job half against the identity half.
+   */
+  it('never says yes to preparation when the core would refuse', () => {
+    const intakeStates = ['pending', 'repair_required', 'accepted', 'quarantined', 'rejected']
+    const jobStatuses = ['pending', 'leased', 'submitted', 'dead_letter', 'succeeded']
+
+    for (const intakeState of intakeStates) {
+      for (const jobStatus of jobStatuses) {
+        for (const attempts of [0, 3]) {
+          for (const supersededAt of [null, new Date('2026-08-04T09:30:00.000Z')]) {
+            const view = lines(
+              { intakeState, supersededAt },
+              { intakeState, jobStatus, attempts, maxAttempts: 3, supersededAt },
+            )
+            const saysYes = /^Yes —/.test(view.preparationAnswer)
+            expect(
+              saysYes,
+              `${intakeState}/${jobStatus}/${attempts} attempts/superseded=${supersededAt !== null}`,
+            ).toBe(view.progressView.canPrepare)
+            if (!view.progressView.canPrepare) {
+              expect(view.preparationAnswer).not.toMatch(/\byes\b/i)
+            }
+          }
+        }
+      }
+    }
   })
 })
 

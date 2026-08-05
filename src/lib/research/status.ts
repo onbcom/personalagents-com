@@ -432,6 +432,77 @@ export function describeReportIdentity(input: IdentityInput): ReportIdentity {
   }
 }
 
+/**
+ * The two halves of "may this be processed", said separately.
+ *
+ * `ReportIdentity.eligibleForProcessing` is deliberately only the report-state
+ * half of the lease predicate — identity and intake state — and answering an
+ * unqualified "may be processed?" from it puts a Yes on the screen for a
+ * dead-lettered report whose header, one line above, says it will never be
+ * retried. An operator who reads that either believes it and waits for
+ * extraction that is not coming, or stops believing the panel.
+ *
+ * So the screen asks two questions instead of one, and this is the only place
+ * their wording is decided. The first is about the report and does not change
+ * when the job does; the second folds the job half in — attempts, status, lease
+ * — and is exactly `ReportProgress.canPrepare`, the flag the Prepare control is
+ * rendered from. The two can never contradict each other because neither claims
+ * the other's ground.
+ */
+export interface ProcessingEligibility {
+  /** True when identity and intake state alone do not rule out extraction. */
+  identityPermits: boolean
+  /** The identity half, in a sentence. Never says preparation will happen. */
+  identityAnswer: string
+  /** True when a packet can be prepared right now: identity AND job. */
+  preparable: boolean
+  /** The whole answer, naming what stops it when something does. */
+  preparationAnswer: string
+}
+
+/**
+ * Why a report that identity permits still cannot be prepared.
+ *
+ * Every branch restates a term of the `canPrepare` predicate above, in the
+ * order the operator would meet them: the phase that outranks everything
+ * (`dead_letter`), then attempts, then a live lease. The fallback covers job
+ * statuses that are not claimable at all — `submitted`, `succeeded`,
+ * `cancelled` — without naming them, because which one it is is on the Job
+ * panel and does not change what may be done.
+ */
+function preparationObstacle(
+  identity: Pick<ReportIdentity, 'eligibleForProcessing' | 'blocked'>,
+  progress: Pick<ReportProgress, 'phase' | 'attemptsRemaining' | 'leaseLive'>,
+): string {
+  if (!identity.eligibleForProcessing) {
+    return identity.blocked
+      ? 'its identity blocks it'
+      : 'its intake state is not one a worker can lease'
+  }
+  if (progress.phase === 'dead_letter') {
+    return 'the job is dead-lettered and will not be retried automatically'
+  }
+  if (progress.attemptsRemaining <= 0) return 'no attempts remain on this job'
+  if (progress.leaseLive) return 'a worker holds the lease'
+  return 'the job is not claimable in its current state'
+}
+
+export function describeProcessingEligibility(
+  identity: Pick<ReportIdentity, 'eligibleForProcessing' | 'blocked'>,
+  progress: Pick<ReportProgress, 'phase' | 'attemptsRemaining' | 'leaseLive' | 'canPrepare'>,
+): ProcessingEligibility {
+  return {
+    identityPermits: identity.eligibleForProcessing,
+    identityAnswer: identity.eligibleForProcessing
+      ? 'Its identity and intake state do not prevent extraction.'
+      : 'No — nothing will be extracted from it.',
+    preparable: progress.canPrepare,
+    preparationAnswer: progress.canPrepare
+      ? 'Yes — the job can be leased and a packet prepared now.'
+      : `No — ${preparationObstacle(identity, progress)}.`,
+  }
+}
+
 const IDENTITY_LABELS: Record<IdentityResolution, { label: string; detail: string }> = {
   current: {
     label: 'Current report for this run',

@@ -25,10 +25,12 @@ import { notFound, redirect } from 'next/navigation'
 import { currentOperator } from '@/lib/session'
 import {
   abbreviateId,
+  describeProcessingEligibility,
   describeReportIdentity,
   describeReportProgress,
   readOutstandingPacket,
   readResearchReportStatus,
+  type ProcessingEligibility,
   type ReportIdentity,
 } from '@/lib/research/status'
 import { buildSubmissionTemplate } from '@/lib/research/processing'
@@ -89,11 +91,24 @@ function Notices({ title, items, tone }: { title: string; items: string[]; tone:
  * so an operator who reads this and then tries anyway is told the same thing
  * twice rather than something new.
  *
+ * The extraction lines come from `describeProcessingEligibility` rather than
+ * from the identity flag alone. Identity answers whether the report may ever be
+ * extracted from; the job — attempts, status, lease — answers whether it may be
+ * now, and they are different questions. Answering the second from the first
+ * would put "may be processed: yes" under a header saying the job is dead and
+ * will not be retried.
+ *
  * Read-only, deliberately. Resolving a hold or reversing a replacement is a
  * decision with consequences for published evidence, and there is no button
  * here that takes one.
  */
-function Identity({ identity }: { identity: ReportIdentity }) {
+function Identity({
+  identity,
+  eligibility,
+}: {
+  identity: ReportIdentity
+  eligibility: ProcessingEligibility
+}) {
   const supersededBy = abbreviateId(identity.supersededByReportId)
   const replaces = abbreviateId(identity.replacesReportId)
 
@@ -120,11 +135,8 @@ function Identity({ identity }: { identity: ReportIdentity }) {
         <Field label="Research run">
           <code className="break-all font-mono text-xs">{identity.researchRunId}</code>
         </Field>
-        <Field label="May be processed">
-          {identity.eligibleForProcessing
-            ? 'Yes — its identity and state allow extraction.'
-            : 'No — nothing will be extracted from it.'}
-        </Field>
+        <Field label="Identity permits extraction">{eligibility.identityAnswer}</Field>
+        <Field label="Can be prepared now">{eligibility.preparationAnswer}</Field>
         <Field label="May be reviewed or published">
           {identity.eligibleForReview
             ? 'Yes — findings from it can be reviewed one at a time.'
@@ -220,6 +232,8 @@ export default async function ResearchReportStatusPage({
     packetSha256: report.packetSha256,
   })
 
+  const eligibility = describeProcessingEligibility(identity, progress)
+
   // The packet is only read back for the path that needs it, and only when it is
   // still answerable. A hermes_job packet is not rendered at all.
   const packet =
@@ -256,7 +270,7 @@ export default async function ResearchReportStatusPage({
         </p>
       </header>
 
-      <Identity identity={identity} />
+      <Identity identity={identity} eligibility={eligibility} />
 
       <section className="mt-12">
         <h2 className="text-xl">Report</h2>

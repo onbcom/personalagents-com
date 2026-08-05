@@ -13,16 +13,34 @@ import { getArticleSlugs } from '../../src/lib/content'
 
 const APP_DIR = path.resolve(import.meta.dirname, '../../src/app')
 
+/**
+ * Paths that serve no public page and are therefore not enumerated.
+ *
+ * `/api` holds route handlers, and `/admin` is behind authentication and keyed
+ * by database identifiers that do not exist at build time. Neither can appear in
+ * the frozen URL contract, and neither is a link target the contract test can
+ * check, so walking into them would only produce noise.
+ */
+function isNonPublic(prefix: string): boolean {
+  return ['/api', '/admin'].some(
+    (root) => prefix === root || prefix.startsWith(`${root}/`),
+  )
+}
+
 /** Values for each dynamic segment name used in the app. */
-function expansionsFor(segment: string): readonly string[] {
+function expansionsFor(segment: string, prefix: string): readonly string[] {
   switch (segment) {
     case '[slug]':
       return getArticleSlugs()
     case '[persona]':
       return PERSONA_SLUGS
     default:
+      // A dynamic segment on a public route must be enumerable, or the contract
+      // test would silently stop checking whatever lives beneath it.
+      if (isNonPublic(prefix)) return []
       throw new Error(
-        `Unknown dynamic route segment "${segment}". Add its expansion to tests/unit/routes.ts.`,
+        `Unknown dynamic route segment "${segment}" under "${prefix}". ` +
+          'Add its expansion to tests/unit/routes.ts.',
       )
   }
 }
@@ -54,7 +72,7 @@ function walk(dir: string, prefix: string, out: Set<string>): void {
     }
 
     if (entry.name.startsWith('[')) {
-      for (const value of expansionsFor(entry.name)) {
+      for (const value of expansionsFor(entry.name, prefix)) {
         walk(child, `${prefix}/${value}`, out)
       }
       continue

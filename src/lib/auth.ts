@@ -55,7 +55,13 @@ export async function isAuthorised(
 
   // The bootstrap list is the outer gate: an address absent from it is refused
   // without a database round trip.
-  if (bootstrap.length > 0 && !bootstrap.includes(normalised)) {
+  //
+  // An empty list refuses everyone. It is tempting to treat "no list configured"
+  // as "no restriction", but that would mean a single unset environment variable
+  // silently reduces the AND to the database alone — exactly the compromise this
+  // gate exists to survive. A locked-out deploy is recoverable; a quietly
+  // single-factor one is not.
+  if (!bootstrap.includes(normalised)) {
     return { allowed: false, role: null }
   }
 

@@ -11,6 +11,10 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
+    // Machine-readable results, which scripts/browser-report.ts turns into the
+    // committed evidence artifact. The HTML report is not committed; the
+    // markdown summary and the screenshots are.
+    ['json', { outputFile: '.verification/tmp/results.json' }],
   ],
   use: {
     baseURL,

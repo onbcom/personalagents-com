@@ -85,8 +85,13 @@ function renderNode(node: MdNode, key: string): ReactNode {
       return <code key={key}>{node.value}</code>
 
     case 'code':
+      // A code block scrolls horizontally when a line overflows, and a
+      // scrollable box that cannot take focus is a region a keyboard user
+      // simply cannot read the right-hand side of. tabIndex makes it
+      // reachable; the group role and label mean a screen reader announces
+      // what was just focused rather than an anonymous stop.
       return (
-        <pre key={key}>
+        <pre key={key} tabIndex={0} role="group" aria-label="Code sample">
           <code>{node.value}</code>
         </pre>
       )

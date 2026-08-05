@@ -43,7 +43,7 @@ export default function SetupPage() {
 
         <section className="mt-16 grid gap-px overflow-hidden rounded-card border border-space-200 bg-space-200 md:grid-cols-2">
           <div className="bg-white p-7 sm:p-9">
-            <h2 className="font-mono text-xs uppercase tracking-[0.16em] text-kinetic-600">
+            <h2 className="font-mono text-xs uppercase tracking-[0.16em] text-kinetic-700">
               In scope
             </h2>
             <ul className="mt-5 space-y-4">

@@ -18,6 +18,14 @@
   --color-space-100: #f1f5f9;
   --color-space-50: #f8fafc;
 
+  /* Kinetic: the accent scale.
+   *
+   * 700 is the lightest step usable as TEXT on our light backgrounds — it
+   * measures 5.4:1 on white and 5.2:1 on space-50, clearing the 4.5:1 AA
+   * floor. 600 and lighter are for non-text use only (focus rings, borders,
+   * fills), which need 3:1 rather than 4.5:1. Axe caught 600 being used as
+   * text at 3.57:1 in the header wordmark, which put every page in breach;
+   * the boundary is written here so the next person picks the right step. */
   --color-kinetic-800: #115e59;
   --color-kinetic-700: #0f766e;
   --color-kinetic-600: #0d9488;

@@ -237,7 +237,7 @@ export default async function QuizPage({
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <h2 className="text-2xl">
-                    <span className="mr-3 font-mono text-sm text-kinetic-600">
+                    <span className="mr-3 font-mono text-sm text-kinetic-700">
                       {String(index + 1).padStart(2, '0')}
                     </span>
                     {option.platformName}

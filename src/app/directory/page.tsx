@@ -94,7 +94,7 @@ export default function DirectoryPage() {
             <ol className="mt-5 space-y-px overflow-hidden rounded-card border border-space-200 bg-space-200">
               {PUBLICATION_STEPS.map((step, index) => (
                 <li key={step.title} className="bg-white p-6">
-                  <p className="font-mono text-xs text-kinetic-600">
+                  <p className="font-mono text-xs text-kinetic-700">
                     {String(index + 1).padStart(2, '0')}
                   </p>
                   <h3 className="mt-1 text-base">{step.title}</h3>

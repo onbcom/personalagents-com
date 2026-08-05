@@ -16,7 +16,7 @@ export function SiteHeader() {
           href="/"
           className="font-display text-lg font-bold tracking-tight text-space-950"
         >
-          Personal<span className="text-kinetic-600">Agents</span>
+          Personal<span className="text-kinetic-700">Agents</span>
         </Link>
 
         <nav aria-label="Primary" className="hidden md:block">

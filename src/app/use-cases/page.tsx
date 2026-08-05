@@ -31,7 +31,7 @@ export default function UseCasesPage() {
                   {persona.name}
                 </h2>
                 <p className="mt-3 text-space-700">{persona.summary}</p>
-                <p className="mt-5 font-mono text-xs uppercase tracking-[0.14em] text-kinetic-600">
+                <p className="mt-5 font-mono text-xs uppercase tracking-[0.14em] text-kinetic-700">
                   Read the guide
                 </p>
               </Link>

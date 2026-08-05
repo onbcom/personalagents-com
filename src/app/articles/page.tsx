@@ -30,7 +30,7 @@ export default function ArticlesIndexPage() {
                 className="group grid gap-3 p-7 transition-colors hover:bg-space-50 sm:grid-cols-12 sm:gap-8 sm:p-9"
               >
                 <div className="sm:col-span-3">
-                  <p className="font-mono text-xs uppercase tracking-[0.14em] text-kinetic-600">
+                  <p className="font-mono text-xs uppercase tracking-[0.14em] text-kinetic-700">
                     {article.category}
                   </p>
                   <p className="mt-2 text-sm text-space-500">

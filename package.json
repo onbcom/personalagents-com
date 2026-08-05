@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
+    "browser-verify": "playwright test; tsx scripts/browser-report.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "secret-scan": "tsx scripts/secret-scan.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm secret-scan && pnpm build"

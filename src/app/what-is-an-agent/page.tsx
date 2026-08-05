@@ -81,7 +81,7 @@ export default function WhatIsAnAgentPage() {
               className="grid gap-4 bg-white p-7 sm:grid-cols-12 sm:gap-8 sm:p-9"
             >
               <div className="sm:col-span-4">
-                <span className="font-mono text-sm text-kinetic-600">
+                <span className="font-mono text-sm text-kinetic-700">
                   {String(index + 1).padStart(2, '0')}
                 </span>
                 <h3 className="mt-2 text-lg">{item.label}</h3>

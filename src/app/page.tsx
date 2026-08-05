@@ -126,7 +126,7 @@ export default function HomePage() {
               className="grid gap-4 bg-white p-7 sm:grid-cols-12 sm:gap-8 sm:p-9"
             >
               <div className="sm:col-span-3">
-                <span className="font-mono text-sm text-kinetic-600">
+                <span className="font-mono text-sm text-kinetic-700">
                   {principle.label}
                 </span>
                 <h3 className="mt-2 text-lg">{principle.title}</h3>

@@ -123,7 +123,7 @@ export default async function ArticlePage({
                     href={`/articles/${other.slug}/`}
                     className="group block h-full p-6 transition-colors hover:bg-space-50"
                   >
-                    <p className="font-mono text-xs uppercase tracking-[0.14em] text-kinetic-600">
+                    <p className="font-mono text-xs uppercase tracking-[0.14em] text-kinetic-700">
                       {other.category}
                     </p>
                     <h3 className="mt-3 text-lg group-hover:text-kinetic-700">

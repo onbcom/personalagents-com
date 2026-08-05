@@ -211,6 +211,13 @@ export async function leaseReportForProcessing(
                        OR (j.status = 'leased' AND j.lease_expires_at < now())
                      )
                  AND rr.intake_state IN ('pending', 'repair_required')
+                 -- A replaced report is not the one that may advance for its
+                 -- run (SPEC.md §8.3). Its job may still be 'pending' — nothing
+                 -- cancels it, because the row stays intact as evidence — so
+                 -- this predicate, not the job status, is what keeps a worker
+                 -- off it. Quarantined reports are already outside the
+                 -- allow-list above.
+                 AND rr.superseded_at IS NULL
                  AND ($3::uuid IS NULL OR rr.id = $3::uuid)
                ORDER BY j.priority ASC, j.run_after ASC
                LIMIT 1
@@ -650,6 +657,8 @@ interface IngestReportRow {
   id: string
   job_id: string
   intake_state: string
+  superseded_at: Date | string | null
+  quarantine_reason: string | null
   platform_slug: string | null
   packet_sha256: string | null
   packet_prepared_at: Date | string | null
@@ -751,7 +760,8 @@ export async function ingestResearchResult(args: {
     }
 
     const { rows: reportRows } = await client.query<IngestReportRow>(
-      `SELECT id, job_id, intake_state, packet_sha256, packet_prepared_at,
+      `SELECT id, job_id, intake_state, superseded_at, quarantine_reason,
+              packet_sha256, packet_prepared_at,
               (SELECT slug FROM platforms WHERE platforms.id = research_reports.platform_id)
                 AS platform_slug
          FROM research_reports WHERE job_id = $1`,
@@ -766,6 +776,33 @@ export async function ingestResearchResult(args: {
         'identity_mismatch',
         `The submission names report ${envelope.data.reportId}, but job ${job.id} carries ` +
           `report ${report.id}. Nothing was written.`,
+      )
+    }
+
+    // Identity, re-checked at ingestion (SPEC.md §8.3). A report can be held or
+    // replaced after its packet went out — quarantine is a decision made about
+    // a report that is already in flight — and the result coming back is work
+    // done against research that is now in question. Refusing here rather than
+    // importing and withdrawing later keeps the doubt on this side of `claims`.
+    if (report.intake_state === 'quarantined') {
+      throw new ProcessingError(
+        'invalid_state',
+        `Report ${report.id} is quarantined for identity review and accepts no result. ` +
+          (report.quarantine_reason ?? 'Resolve the hold before extracting from it.'),
+      )
+    }
+    if (report.intake_state === 'rejected') {
+      throw new ProcessingError(
+        'invalid_state',
+        `Report ${report.id} was rejected and accepts no result.`,
+      )
+    }
+    if (report.superseded_at) {
+      throw new ProcessingError(
+        'invalid_state',
+        `Report ${report.id} has been replaced by a newer report for this research run, ` +
+          'so it is no longer the one that may advance. Redo the extraction against the ' +
+          'current report. Nothing was written.',
       )
     }
 

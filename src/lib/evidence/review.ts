@@ -117,6 +117,45 @@ export async function acceptJobResult(args: {
       )
     }
 
+    // The report this result came from, and whether it is still one we can
+    // stand behind (SPEC.md §8.3). Checked here because acceptance is the step
+    // that turns machine output into claims: a held or replaced report must not
+    // put statements into `claims` at all, rather than putting them there and
+    // relying on the publication gate to keep withholding them forever.
+    const { rows: reportRows } = await client.query<{
+      id: string
+      intake_state: string
+      superseded_at: Date | null
+      quarantine_reason: string | null
+    }>(
+      `SELECT id, intake_state, superseded_at, quarantine_reason
+         FROM research_reports WHERE job_id = $1`,
+      [result.job_id],
+    )
+    // NULL lineage is not an error: results predating migration 0012, and any
+    // job that is not a report extraction, simply have no report to check.
+    const report = reportRows[0] ?? null
+    if (report?.intake_state === 'quarantined') {
+      throw new ReviewError(
+        `Report ${report.id} is quarantined for identity review; no claim may be imported ` +
+          `from it. ${report.quarantine_reason ?? ''}`.trim(),
+        'invalid_state',
+      )
+    }
+    if (report?.intake_state === 'rejected') {
+      throw new ReviewError(
+        `Report ${report.id} was rejected; no claim may be imported from it.`,
+        'invalid_state',
+      )
+    }
+    if (report?.superseded_at) {
+      throw new ReviewError(
+        `Report ${report.id} has been replaced by a newer report for its research run, so ` +
+          'its findings are no longer the ones to import. Accept the current report instead.',
+        'invalid_state',
+      )
+    }
+
     const findings = parsed.value.findings
     if (findings.length === 0) {
       throw new ReviewError(
@@ -153,8 +192,9 @@ export async function acceptJobResult(args: {
         `INSERT INTO claims
            (platform_id, source_id, attribute, value_text, value_number,
             value_boolean, unit, statement, source_excerpt,
+            research_report_id,
             review_state, verified_at, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11,
                  'pending', now(), now() + make_interval(days => $10::int))
          RETURNING id`,
         [
@@ -168,6 +208,10 @@ export async function acceptJobResult(args: {
           finding.statement,
           finding.sourceExcerpt,
           finding.validForDays,
+          // The lineage the publication gate reads. NULL where there is no
+          // report — see above — which the gate treats as "nothing to withhold
+          // for", not as a clean bill of health.
+          report?.id ?? null,
         ],
       )
       const id = rows[0]?.id
@@ -272,6 +316,47 @@ export async function reviewClaim(args: {
   note?: string
 }): Promise<ClaimRow> {
   return transaction(async (client) => {
+    // Approval is the one decision that makes a claim eligible for a public
+    // page, so it is the one that re-checks report lineage (SPEC.md §8.3). A
+    // report can be quarantined or replaced between import and review, and a
+    // reviewer working down a queue has no way to know that. Rejecting and
+    // asking for more information stay available: withholding a claim is not a
+    // reason to stop a human recording what they think of it.
+    if (args.decision === 'approved') {
+      const { rows: lineageRows } = await client.query<{
+        report_id: string
+        intake_state: string
+        superseded_at: Date | null
+        quarantine_reason: string | null
+      }>(
+        `SELECT rr.id AS report_id, rr.intake_state, rr.superseded_at, rr.quarantine_reason
+           FROM claims c
+           JOIN research_reports rr ON rr.id = c.research_report_id
+          WHERE c.id = $1`,
+        [args.claimId],
+      )
+      // No row means no lineage recorded, which is not a reason to refuse.
+      const lineage = lineageRows[0]
+      if (lineage) {
+        if (lineage.intake_state === 'quarantined' || lineage.intake_state === 'rejected') {
+          throw new ReviewError(
+            `Claim ${args.claimId} came from report ${lineage.report_id}, which is ` +
+              `${lineage.intake_state} and cannot support an approved statement. ` +
+              `${lineage.quarantine_reason ?? ''}`.trim(),
+            'invalid_state',
+          )
+        }
+        if (lineage.superseded_at) {
+          throw new ReviewError(
+            `Claim ${args.claimId} came from report ${lineage.report_id}, which has been ` +
+              'replaced by a newer report for its research run. Approve the claims from ' +
+              'the current report instead.',
+            'invalid_state',
+          )
+        }
+      }
+    }
+
     const { rows } = await client.query<ClaimRow>(
       `UPDATE claims
           SET review_state = $2,

@@ -66,6 +66,7 @@ function baseCheck(overrides: Partial<ClaimPublicationCheck> = {}): ClaimPublica
     platformStatus: 'published',
     platformWithdrawnAt: null,
     hasOpenConflict: false,
+    sourceReportWithheld: false,
     ...overrides,
   }
 }
@@ -120,6 +121,19 @@ describe('isPublishable', () => {
 
   it('is false while the claim is on either side of an open conflict', () => {
     expect(isPublishable(baseCheck({ hasOpenConflict: true }), NOW)).toBe(false)
+  })
+
+  it('is false when the research report behind the claim is withheld', () => {
+    // Quarantined, rejected, or superseded — SPEC.md §8.3. The claim may well be
+    // true; the research it rests on is no longer research we can defend.
+    expect(isPublishable(baseCheck({ sourceReportWithheld: true }), NOW)).toBe(false)
+  })
+
+  it('is true when no report lineage is recorded at all', () => {
+    // Claims imported before migration 0012 have no recoverable link. Absence of
+    // lineage is not evidence against them, and the SQL's NOT EXISTS agrees:
+    // a NULL `research_report_id` matches no report and withholds nothing.
+    expect(isPublishable(baseCheck({ sourceReportWithheld: false }), NOW)).toBe(true)
   })
 })
 

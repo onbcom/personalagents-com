@@ -74,6 +74,7 @@ describe('acceptJobResult', () => {
           },
         ],
       })
+      .mockResolvedValueOnce({ rows: [] }) // no research report lineage
       .mockResolvedValueOnce({ rows: [] }) // no matching sources
 
     await expect(
@@ -99,6 +100,8 @@ describe('acceptJobResult', () => {
           },
         ],
       })
+      // Report lineage: no row, i.e. a result with no research report to check.
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({
         rows: [{ id: 's1', url: 'https://example.com/pricing' }],
       })
@@ -126,6 +129,8 @@ describe('acceptJobResult', () => {
           },
         ],
       })
+      // Report lineage: no row, i.e. a result with no research report to check.
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({
         rows: [{ id: 's1', url: 'https://example.com/pricing' }],
       })
@@ -177,6 +182,8 @@ describe('acceptJobResult', () => {
           { id: 'r1', job_id: 'j1', payload: PAYLOAD, accepted: false, platform_id: 'p1' },
         ],
       })
+      // Report lineage: no row, i.e. a result with no research report to check.
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({
         rows: [{ id: 's1', url: 'https://example.com/pricing' }],
       })
@@ -210,6 +217,8 @@ describe('rejectJobResult', () => {
 describe('reviewClaim', () => {
   it('sets state and attribution in the same statement', async () => {
     clientQuery
+      // Report lineage: no row, so nothing withholds this approval.
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({
         rows: [{ id: 'c1', attribute: 'pricing.monthly_usd', review_state: 'approved' }],
       })
@@ -217,20 +226,23 @@ describe('reviewClaim', () => {
 
     await reviewClaim({ claimId: 'c1', reviewerId: 'u1', decision: 'approved' })
 
-    const update = queries()[0] ?? ''
+    const update = queries().find((q) => q.includes('UPDATE claims')) ?? ''
     expect(update).toContain('review_state = $2')
     expect(update).toContain('reviewed_by  = $3')
     expect(update).toContain('reviewed_at  = now()')
   })
 
   it('will not review a withdrawn claim', async () => {
-    clientQuery.mockResolvedValueOnce({ rows: [] })
+    // Every statement returns no rows: no lineage to check, and no claim to
+    // update because it is withdrawn.
+    clientQuery.mockResolvedValue({ rows: [] })
 
     await expect(
       reviewClaim({ claimId: 'c1', reviewerId: 'u1', decision: 'approved' }),
     ).rejects.toMatchObject({ code: 'not_found' })
 
-    expect(queries()[0]).toContain('withdrawn_at IS NULL')
+    const update = queries().find((q) => q.includes('UPDATE claims')) ?? ''
+    expect(update).toContain('withdrawn_at IS NULL')
   })
 })
 

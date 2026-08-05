@@ -408,13 +408,24 @@ describe('a successful intake', () => {
   })
 
   it('returns the existing import when the same run resubmits the same bytes', async () => {
-    sqlOneMock.mockResolvedValueOnce(PLATFORM).mockResolvedValueOnce({
-      id: 'report-existing',
-      job_id: 'job-existing',
-      content_sha256: createHash('sha256').update(MARKDOWN, 'utf8').digest('hex'),
-      original_storage_key: 'reports/2026/08/x.md',
-      normalized_storage_key: 'reports/2026/08/x.normalized.txt',
-    })
+    // The duplicate is found by the identity probe, which reads every report
+    // that could bear on this submission. research-intake-identity.test.ts
+    // states the full rule; this asserts only that intake still short-circuits.
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
+    sqlMock.mockResolvedValueOnce([
+      {
+        id: 'report-existing',
+        job_id: 'job-existing',
+        platform_id: PLATFORM.id,
+        research_run_id: RUN_ID,
+        content_sha256: createHash('sha256').update(MARKDOWN, 'utf8').digest('hex'),
+        intake_state: 'pending',
+        superseded_at: null,
+        job_status: 'pending',
+        original_storage_key: 'reports/2026/08/x.md',
+        normalized_storage_key: 'reports/2026/08/x.normalized.txt',
+      },
+    ])
 
     const outcome = await intakeResearchReport(baseInput())
 

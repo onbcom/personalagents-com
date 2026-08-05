@@ -138,6 +138,22 @@ const PUBLISHABLE_WHERE = `
     SELECT 1 FROM claim_conflicts cc
      WHERE cc.resolved_at IS NULL
        AND (cc.claim_a_id = c.id OR cc.claim_b_id = c.id)
+  )
+  -- Report lineage (SPEC.md §8.3). A claim whose report was later held for
+  -- identity review, rejected, or replaced is withheld: the statement may be
+  -- perfectly true, but the research it came from is no longer research this
+  -- site can stand behind, and "no unsupported public statement, ever" is a
+  -- rule about what we can defend rather than about what is probably right.
+  --
+  -- The comparison is written so a NULL lineage matches nothing and the claim
+  -- passes. NULL means "no report link recorded" — claims imported before
+  -- migration 0012 have no recoverable one — and treating absence as guilt
+  -- would silently unpublish the entire back catalogue.
+  AND NOT EXISTS (
+    SELECT 1 FROM research_reports rr
+     WHERE rr.id = c.research_report_id
+       AND (rr.intake_state IN ('quarantined', 'rejected')
+            OR rr.superseded_at IS NOT NULL)
   )`
 
 /**
@@ -192,6 +208,14 @@ export type ClaimPublicationCheck = {
   platformWithdrawnAt: Date | null
   /** True if the claim is on either side of an unresolved row in claim_conflicts. */
   hasOpenConflict: boolean
+  /**
+   * True if the claim's research report is quarantined, rejected, or superseded.
+   *
+   * False both when the report is current and when there is no report link at
+   * all — the SQL's `NOT EXISTS` treats those two cases identically, and so must
+   * this. A claim with no recorded lineage is not thereby suspect.
+   */
+  sourceReportWithheld: boolean
 }
 
 /**
@@ -210,7 +234,8 @@ export function isPublishable(
     claim.expiresAt.getTime() > now.getTime() &&
     claim.platformStatus === 'published' &&
     claim.platformWithdrawnAt === null &&
-    !claim.hasOpenConflict
+    !claim.hasOpenConflict &&
+    !claim.sourceReportWithheld
   )
 }
 

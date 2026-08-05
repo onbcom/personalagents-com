@@ -162,9 +162,9 @@ export function sourceFetchUserAgent(): string {
 export function voiceEnabled(): boolean {
   if (process.env.NEXT_PUBLIC_VOICE_ENABLED !== 'true') return false
   return Boolean(
-    process.env.ORAVOICE_API_KEY &&
-      process.env.ORAVOICE_AGENT_ID &&
-      process.env.ORAVOICE_WEBHOOK_SECRET,
+    process.env.VOICEGENIE_API_KEY &&
+      process.env.VOICEGENIE_WORKSPACE_ID &&
+      process.env.VOICEGENIE_CAMPAIGN_ID,
   )
 }
 

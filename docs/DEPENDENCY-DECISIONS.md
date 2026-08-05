@@ -71,5 +71,5 @@ Per `IMPLEMENTATION-AMENDMENT-2026-08-05.md`, and enforced by
 - no Anthropic / OpenAI / Gemini / Mistral / Cohere SDK
 - no model-provider API key environment variable
 - no ORM, Redis, CMS, workflow engine, or browser-automation package
-- no email or voice provider SDK — Emailit and Oravoice are called over their
-  documented HTTPS contracts using built-in `fetch` and `node:crypto`
+- no email or voice provider SDK — Emailit and VoiceGenie.ai are called over
+  their documented HTTPS contracts using built-in `fetch` and `node:crypto`

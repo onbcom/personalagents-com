@@ -175,6 +175,18 @@ export class R2StorageAdapter implements StorageAdapter {
           accessKeyId: config.accessKeyId,
           secretAccessKey: config.secretAccessKey,
         },
+        // WHEN_REQUIRED, not the SDK's WHEN_SUPPORTED default, because of what
+        // the default does to a presigned URL. `getSignedUrl` serialises a
+        // command whose Body is undefined, so the default computes CRC32 of
+        // zero bytes and hoists it into the query string as
+        // `x-amz-checksum-crc32=AAAAAA==`. The browser then PUTs the real file,
+        // whose CRC32 is something else, and an S3-compatible endpoint rejects
+        // it. Verified locally against this exact SDK version with dummy
+        // credentials; `tests/unit/storage-presign-real.test.ts` pins it.
+        //
+        // Nothing is lost: `putObject` states `ChecksumSHA256` explicitly, and
+        // WHEN_REQUIRED still sends a checksum wherever the protocol demands one.
+        requestChecksumCalculation: 'WHEN_REQUIRED',
       })
     }
     return { client: this.client, config: this.config }
@@ -268,9 +280,21 @@ export class R2StorageAdapter implements StorageAdapter {
     const expiresInSeconds = clampUploadExpiry(input.expiresInSeconds)
     const { client, config } = this.resolve()
 
-    // Pinning ContentType + ContentLength means the signature is only valid
-    // for exactly this content type and size, so the URL cannot be reused to
-    // upload a different (or larger/smaller) payload than was authorized.
+    // What is actually signed, stated exactly: `ContentLength` only.
+    //
+    // `@aws-sdk/s3-request-presigner` adds `content-type` to its unsignable
+    // headers unconditionally, so the generated URL's X-Amz-SignedHeaders is
+    // `content-length;host` and the media type never enters the signature.
+    // Verified locally with this SDK version; pinned by
+    // `tests/unit/storage-presign-real.test.ts`. `ContentType` is still passed
+    // so the object is stored under the right type when the browser sends the
+    // header — but it is a request preference, NOT a constraint on the URL, and
+    // no caller may treat it as one. The media type is enforced where it can be
+    // enforced: `finalizeReportUpload` re-reads the stored object's type and
+    // refuses anything that is not exactly what was reserved.
+    //
+    // The size claim does hold: content-length is signed, so the URL is only
+    // valid for a PUT of exactly `byteSize` bytes.
     const command = new PutObjectCommand({
       Bucket: config.bucket,
       Key: input.key,

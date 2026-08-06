@@ -155,6 +155,15 @@ const IntakeInputSchema = z.object({
    * caller-supplied limit would be a caller-supplied permission.
    */
   origin: z.enum(['request_body', 'direct_upload']).default('request_body'),
+  /**
+   * The reservation these bytes arrived on, for `origin: 'direct_upload'`.
+   *
+   * Recorded in the audit detail and nowhere else. Without it the log says a
+   * report was intaken but not that its bytes reached the bucket through a
+   * browser-held write credential, which is the one fact about this path a
+   * later reader would most need.
+   */
+  reservationId: z.string().uuid().nullish(),
   actorId: z.string().uuid(),
   actorEmail: z.string().email().max(320),
 })
@@ -182,6 +191,7 @@ export type IntakeInput = {
   complete: boolean
   replacePrevious?: boolean
   origin?: 'request_body' | 'direct_upload'
+  reservationId?: string | null
   actorId: string
   actorEmail: string
   /** The exact bytes the operator submitted. Stored unmodified. */
@@ -891,6 +901,13 @@ export async function intakeResearchReport(input: IntakeInput): Promise<IntakeOu
             citationCount: citations.length,
             completenessMarkerPresent,
             submittedBy: value.actorEmail,
+            // How the bytes arrived. `direct_upload` means they were written to
+            // the bucket by a browser holding a signed URL rather than sent
+            // through this request, and the reservation is the record of who
+            // that credential was issued to — the same operator, enforced at
+            // finalize. Without both, the log cannot tell the two paths apart.
+            origin: value.origin,
+            reservationId: value.reservationId ?? null,
             // The identity outcome is part of the record, not a side note: a
             // held report and a replaced one are both events someone will later
             // need to reconstruct from the log alone.

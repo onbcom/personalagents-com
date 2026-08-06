@@ -202,6 +202,52 @@ export function finalizeStaleSeconds(): number {
   return Math.min(intEnv('UPLOAD_FINALIZE_STALE_SECONDS', 900), 3600)
 }
 
+/**
+ * Whether the direct-to-storage upload path may mint a signed URL at all.
+ *
+ * Fail-closed and default false, because two prerequisites of this feature live
+ * in Cloudflare rather than in this repository and neither can be created from
+ * here (the R2 token is still blocked — see the Phase 0 capability matrix):
+ *
+ *   1. A bucket CORS policy on RESEARCH_REPORT_BUCKET permitting `PUT` from the
+ *      admin origin with the `Content-Type` and `Content-Length` request
+ *      headers. Without it the browser's preflight fails and no byte is sent.
+ *   2. An R2 lifecycle rule expiring objects under the `uploads/` prefix.
+ *      `StorageAdapter` has no delete verb by design, so without that rule every
+ *      abandoned staging object is permanent and the application cannot remove it.
+ *
+ * Setting this to `true` is an assertion by the owner that BOTH exist. It is
+ * deliberately not inferred from the presence of R2 credentials: credentials
+ * prove a key exists, not that the bucket is configured — which is the exact
+ * failure this project's capability rule exists to refuse.
+ */
+export function directUploadReady(): boolean {
+  return process.env.R2_DIRECT_UPLOAD_READY === 'true'
+}
+
+/**
+ * How many signed upload URLs one operator may hold at once.
+ *
+ * Each open reservation is a live write credential against the evidence bucket
+ * whose object the application cannot delete. A careless or compromised
+ * operator session should not be able to mint them in a loop, so the count of
+ * an operator's own unexpired open reservations is a hard gate on reserving
+ * another one.
+ */
+export function maxActiveReservationsPerOperator(): number {
+  return Math.min(intEnv('UPLOAD_MAX_ACTIVE_RESERVATIONS', 3), 20)
+}
+
+/** How many reservations one operator may create inside `reservationRateWindowSeconds()`. */
+export function maxReservationsPerWindow(): number {
+  return Math.min(intEnv('UPLOAD_RESERVATIONS_PER_WINDOW', 12), 200)
+}
+
+/** The rolling window the per-operator reservation rate limit is counted over. */
+export function reservationRateWindowSeconds(): number {
+  return Math.min(intEnv('UPLOAD_RESERVATION_RATE_WINDOW_SECONDS', 3600), 86_400)
+}
+
 export function sourceFetchUserAgent(): string {
   return (
     process.env.SOURCE_FETCH_USER_AGENT ??

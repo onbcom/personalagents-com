@@ -14,7 +14,12 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { randomUUID } from 'node:crypto'
 import { sql } from '@/lib/db'
-import { modelRuntimeMode, maxDirectUploadReportBytes, maxReportBytes } from '@/lib/env'
+import {
+  directUploadReady,
+  modelRuntimeMode,
+  maxDirectUploadReportBytes,
+  maxReportBytes,
+} from '@/lib/env'
 import { currentOperator } from '@/lib/session'
 import {
   DEEP_RESEARCH_PROMPT_VERSION,
@@ -24,6 +29,7 @@ import { ACCEPTED_CONTENT_TYPES } from '@/lib/research/intake'
 import { ActionForm } from '../../_components/action-form'
 import { submitResearchReportAction } from '../actions'
 import { DirectUpload } from './direct-upload'
+import { DIRECT_UPLOAD_UNAVAILABLE_MESSAGE } from '@/lib/research/upload'
 
 // Per-operator, and it mints a fresh run id on each render. Caching it would
 // hand two runs the same id.
@@ -333,14 +339,23 @@ export default async function NewResearchPage({
             </p>
 
             <div className="mt-6 rounded-card border border-space-200 bg-white p-6">
-              <DirectUpload
-                platformId={selected.id}
-                researchRunId={researchRunId}
-                promptVersion={DEEP_RESEARCH_PROMPT_VERSION}
-                defaultReportDate={today}
-                defaultMode={modelRuntimeMode()}
-                maxBytes={maxDirectUploadReportBytes()}
-              />
+              {directUploadReady() ? (
+                <DirectUpload
+                  platformId={selected.id}
+                  researchRunId={researchRunId}
+                  promptVersion={DEEP_RESEARCH_PROMPT_VERSION}
+                  defaultReportDate={today}
+                  defaultMode={modelRuntimeMode()}
+                  maxBytes={maxDirectUploadReportBytes()}
+                />
+              ) : (
+                // Rendered instead of the form, not alongside a disabled one: an
+                // operator filling in a form that cannot possibly succeed is
+                // being told something untrue by the screen.
+                <p className="whitespace-pre-wrap text-sm text-space-700">
+                  {DIRECT_UPLOAD_UNAVAILABLE_MESSAGE}
+                </p>
+              )}
             </div>
           </section>
         </>

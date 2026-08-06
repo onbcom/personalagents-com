@@ -33,11 +33,48 @@
  * (duplicate, quarantine, in-flight, replacement) decide this path exactly as
  * they decide that one. A report that arrived through storage is not a second
  * kind of report, and nothing here processes, extracts, approves, or publishes.
+ *
+ * What the signature does and does not pin, stated exactly, because two earlier
+ * comments in this file said otherwise: the presigned URL signs `content-length`
+ * and `host`. It does NOT sign `content-type` — the AWS presigner marks that
+ * header unsignable, so the holder of the URL may PUT any media type. That is
+ * why `finalizeReportUpload` re-reads the stored object's type and refuses,
+ * unconditionally, anything that is not exactly what was reserved: the media
+ * type is a checked fact here, never a pinned one.
+ *
+ * OPERATIONS PREREQUISITES (server-only; not applied by this repository, and
+ * gated behind `directUploadReady()` so the feature is off until they exist):
+ *
+ *   1. Bucket CORS on RESEARCH_REPORT_BUCKET. Required policy, exactly:
+ *        AllowedOrigins: the admin origin (e.g. https://personalagents.com)
+ *        AllowedMethods: ["PUT"]
+ *        AllowedHeaders: ["content-type", "content-length"]
+ *        MaxAgeSeconds:  3600
+ *      A browser PUT from the admin origin to the bucket host is cross-origin
+ *      and carries `Content-Type`, so it preflights. Without this policy the
+ *      fetch fails before a byte leaves the machine.
+ *   2. An R2 lifecycle rule on the `uploads/` prefix expiring objects after a
+ *      short window (1 day is ample; a reservation lives at most 15 minutes).
+ *      `StorageAdapter` has no delete verb by design — the objects it holds are
+ *      evidence — so without this rule every abandoned staging object is
+ *      permanent and nothing in this application can remove it.
+ *
+ * Neither can be created from here: both need the R2 token that Phase 0 records
+ * as blocked. `R2_DIRECT_UPLOAD_READY` is the owner's assertion that both are
+ * done, and it defaults to false.
  */
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { sql, sqlOne } from '../db'
-import { maxDirectUploadReportBytes, finalizeStaleSeconds, uploadReservationTtlSeconds } from '../env'
+import { sql, sqlOne, transaction } from '../db'
+import {
+  directUploadReady,
+  finalizeStaleSeconds,
+  maxActiveReservationsPerOperator,
+  maxDirectUploadReportBytes,
+  maxReservationsPerWindow,
+  reservationRateWindowSeconds,
+  uploadReservationTtlSeconds,
+} from '../env'
 import { getReportStorage } from '../storage'
 import { ACCEPTED_CONTENT_TYPES, IntakeError, intakeResearchReport } from './intake'
 import type { IntakeOutcome } from './intake'
@@ -53,8 +90,14 @@ export type UploadErrorCode =
   | 'too_large'
   | 'unknown_platform'
   | 'storage_failed'
+  /** The bucket's CORS policy and `uploads/` lifecycle rule have not been provisioned. */
+  | 'not_ready'
+  /** This operator already holds too many open reservations, or made too many recently. */
+  | 'rate_limited'
   /** No reservation with that id. */
   | 'not_found'
+  /** The reservation belongs to a different operator. */
+  | 'not_owner'
   /** The reservation exists but is not claimable: settled, expired, or in flight. */
   | 'not_claimable'
   /** Nothing was uploaded to the reserved key. */
@@ -117,9 +160,10 @@ const ReserveInputSchema = z.object({
   mode: z.enum(['hermes_job', 'manual']),
   declaredContentType: z.string().min(1).max(200),
   /**
-   * What the browser says it is about to upload. Both are pinned into the
-   * signature and both are re-verified against the stored object, so a lie here
-   * cannot become a record — it can only fail to finalize.
+   * What the browser says it is about to upload. The size IS pinned into the
+   * signature (content-length is signed); the media type is NOT (see the module
+   * header). Both are re-verified against the stored object at finalize, so a
+   * lie here cannot become a record — it can only fail to finalize.
    */
   byteSize: z.number().int().positive(),
   declaredSha256: z
@@ -181,6 +225,19 @@ interface PlatformRow {
   name: string
 }
 
+/**
+ * The one sentence to show an operator (and the one to put in a message) when
+ * the feature is off. Named so the server action and the admin screen cannot
+ * drift into saying different things about the same flag.
+ */
+export const DIRECT_UPLOAD_UNAVAILABLE_MESSAGE =
+  'Direct-to-storage upload is switched off. It needs two things that live in ' +
+  'Cloudflare and cannot be created from this application: a bucket CORS policy ' +
+  'allowing PUT with Content-Type from the admin origin, and an R2 lifecycle rule ' +
+  'expiring the uploads/ prefix. Until both exist, a signed URL would either be ' +
+  'refused by the browser or leave a staging object nothing can delete. Use the ' +
+  'paste/attach form above for a report small enough for it.'
+
 interface ReservationRow {
   id: string
   storage_key: string
@@ -202,7 +259,19 @@ interface ReservationRow {
   report_id: string | null
   expires_at: Date
   created_by: string | null
+  /**
+   * `report_date` rendered by Postgres, not by JavaScript.
+   *
+   * node-postgres parses a DATE column into a JS Date at LOCAL midnight, so
+   * `toISOString().slice(0,10)` names the previous day on any server running
+   * ahead of UTC. The date a report is recorded under must not depend on the
+   * process timezone, so the SQL states the text and this column is what is read.
+   */
+  report_date_text: string
 }
+
+/** `RETURNING`/`SELECT` list that adds the timezone-safe date rendering. */
+const RESERVATION_COLUMNS = `*, to_char(report_date, 'YYYY-MM-DD') AS report_date_text`
 
 /**
  * Names a staging object after nothing at all.
@@ -244,6 +313,13 @@ function toCitationUrls(value: unknown): string[] {
  * fails, the reservation is marked failed and no URL was ever handed out.
  */
 export async function reserveReportUpload(input: ReserveUploadInput): Promise<ReservedUpload> {
+  // Before anything is parsed, because what this function hands out is a write
+  // credential against the evidence bucket and the prerequisites for using one
+  // safely are not in this repository. Fail-closed: unset means off.
+  if (!directUploadReady()) {
+    throw new UploadError('not_ready', DIRECT_UPLOAD_UNAVAILABLE_MESSAGE)
+  }
+
   const parsed = ReserveInputSchema.safeParse(input)
   if (!parsed.success) {
     throw new UploadError('invalid_input', 'The upload request is not valid.', {
@@ -299,33 +375,92 @@ export async function reserveReportUpload(input: ReserveUploadInput): Promise<Re
   // orphaned staging object, which the bucket's lifecycle rule removes.
   const expiresAt = new Date(now.getTime() + ttlSeconds * 1000)
 
-  const reservation = await sqlOne<{ id: string }>(
-    `INSERT INTO research_upload_reservations
-       (storage_key, platform_id, research_run_id, prompt_version, report_date,
-        processing_mode, content_type, byte_size, declared_sha256, original_filename,
-        reference_url, operator_citation_urls, notes, replace_previous, expires_at,
-        created_by)
-     VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15, $16)
-     RETURNING id`,
-    [
-      storageKey,
-      platform.id,
-      value.researchRunId,
-      value.promptVersion,
-      value.reportDate,
-      value.mode,
-      contentType,
-      value.byteSize,
-      value.declaredSha256,
-      value.originalFilename ?? null,
-      value.referenceUrl ?? null,
-      JSON.stringify(value.operatorCitationUrls),
-      value.notes ?? null,
-      value.replacePrevious,
-      expiresAt,
-      value.actorId,
-    ],
-  )
+  // Housekeeping on a real code path. The sweep has no scheduler on this
+  // platform, and a lifecycle documented in three places and executed nowhere
+  // is worse than an absent one — so reserving is where reservations get closed
+  // out. Bounded, and never allowed to fail a reserve: it is tidying, not a
+  // precondition.
+  try {
+    await sweepUploadReservations()
+  } catch (error) {
+    console.error('[research upload] reservation sweep failed', error)
+  }
+
+  // The cap, the rate window, and the insert are one transaction so two
+  // concurrent reserves cannot both read a count under the cap and both insert.
+  // The advisory lock is per operator, so one operator's burst never serialises
+  // anyone else's work.
+  const activeCap = maxActiveReservationsPerOperator()
+  const windowCap = maxReservationsPerWindow()
+  const windowSeconds = reservationRateWindowSeconds()
+
+  const reservation = await transaction(async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `research_upload_reservations:${value.actorId}`,
+    ])
+
+    const counted = await client.query<{ active: string; recent: string }>(
+      `SELECT
+         count(*) FILTER (
+           WHERE state IN ('pending', 'finalizing') AND expires_at > now()
+         ) AS active,
+         count(*) FILTER (
+           WHERE created_at > now() - ($2::int * interval '1 second')
+         ) AS recent
+       FROM research_upload_reservations
+       WHERE created_by = $1`,
+      [value.actorId, windowSeconds],
+    )
+    const active = Number(counted.rows[0]?.active ?? 0)
+    const recent = Number(counted.rows[0]?.recent ?? 0)
+
+    if (active >= activeCap) {
+      throw new UploadError(
+        'rate_limited',
+        `You already hold ${active} open upload reservation(s), which is the limit of ` +
+          `${activeCap}. Each one is a live write credential against the evidence bucket ` +
+          'whose staging object this application cannot delete. Finish or let those ' +
+          'expire before reserving another.',
+      )
+    }
+    if (recent >= windowCap) {
+      throw new UploadError(
+        'rate_limited',
+        `You have reserved ${recent} upload(s) in the last ${Math.round(windowSeconds / 60)} ` +
+          `minutes, which is the limit of ${windowCap}. Nothing was signed.`,
+      )
+    }
+
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO research_upload_reservations
+         (storage_key, platform_id, research_run_id, prompt_version, report_date,
+          processing_mode, content_type, byte_size, declared_sha256, original_filename,
+          reference_url, operator_citation_urls, notes, replace_previous, expires_at,
+          created_by)
+       VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15, $16)
+       RETURNING id`,
+      [
+        storageKey,
+        platform.id,
+        value.researchRunId,
+        value.promptVersion,
+        value.reportDate,
+        value.mode,
+        contentType,
+        value.byteSize,
+        value.declaredSha256,
+        value.originalFilename ?? null,
+        value.referenceUrl ?? null,
+        JSON.stringify(value.operatorCitationUrls),
+        value.notes ?? null,
+        value.replacePrevious,
+        expiresAt,
+        value.actorId,
+      ],
+    )
+    return inserted.rows[0] ?? null
+  })
+
   if (!reservation) {
     throw new UploadError('commit_failed', 'The upload reservation was not recorded.')
   }
@@ -403,20 +538,35 @@ export async function finalizeReportUpload(
   // Single-use, decided by the database. A read-then-write would let two
   // concurrent finalizes both see 'pending' and both go on to create a report
   // from the same bytes; this UPDATE can only succeed for one of them.
+  //
+  // `created_by = $2` is what keeps one upload attributed to one person. Without
+  // it, any principal `requireOperator()` admits could finalize a reservation
+  // somebody else authorised, and the report would name the finalizer while the
+  // write credential was issued to the reserver — two halves of one upload
+  // attributed to two people, with nothing in the log recording that they
+  // diverged. In a system whose premise is that provenance is reconstructable
+  // from the log, that is not an edge case to tolerate.
   const claimed = await sqlOne<ReservationRow>(
     `UPDATE research_upload_reservations
         SET state = 'finalizing', finalize_started_at = now(), updated_at = now()
-      WHERE id = $1 AND state = 'pending' AND expires_at > now()
-      RETURNING *`,
-    [reservationId],
+      WHERE id = $1 AND created_by = $2 AND state = 'pending' AND expires_at > now()
+      RETURNING ${RESERVATION_COLUMNS}`,
+    [reservationId, actorId],
   )
 
   if (!claimed) {
-    throw await unclaimableError(reservationId)
+    throw await unclaimableError(reservationId, actorId)
   }
 
   const declaredBytes = Number(claimed.byte_size)
   const storage = getReportStorage()
+
+  // Set the moment intake commits. After that point the report, its job, its
+  // job_input and its audit_log row exist, and calling settleFailure() would
+  // write a row asserting this upload failed while the report it produced sits
+  // in the database unreferenced. Past this line the only honest outcomes are
+  // 'finalized' or a raised error that leaves the row alone for reconciliation.
+  let committed: IntakeOutcome | undefined
 
   try {
     // --- 1. Something was actually uploaded, and it is the right shape. -----
@@ -441,36 +591,47 @@ export async function finalizeReportUpload(
       )
     }
 
-    if (head.byteSize !== undefined && head.byteSize !== declaredBytes) {
+    // Unconditional, and in this order, because the next step reads the whole
+    // object into memory. `head.byteSize` is the ONLY bound that exists before
+    // that read — `declaredBytes` is a number off our own row, so re-testing it
+    // bounds nothing about the object. A head that omits ContentLength is
+    // therefore a refusal, not a skipped check: an unmeasured object is one this
+    // function has no way to read safely.
+    const hardLimit = maxDirectUploadReportBytes()
+    if (head.byteSize === undefined) {
+      throw new UploadError(
+        'object_mismatch',
+        'Private storage did not state the uploaded object\'s size, so there is no bound ' +
+          'on what reading it would cost. Nothing was recorded.',
+      )
+    }
+    if (head.byteSize !== declaredBytes) {
       throw new UploadError(
         'object_mismatch',
         `The uploaded object is ${head.byteSize} bytes, but ${declaredBytes} bytes were ` +
           'reserved. Nothing was recorded.',
       )
     }
-
-    // Pinned into the signature already, so a mismatch here means the pinning
-    // did not hold — which is worth refusing loudly rather than trusting.
-    if (head.contentType !== undefined) {
-      const storedType = (head.contentType.split(';')[0] ?? '').trim().toLowerCase()
-      if (storedType !== claimed.content_type) {
-        throw new UploadError(
-          'object_mismatch',
-          `The uploaded object is stored as "${storedType}", but "${claimed.content_type}" ` +
-            'was reserved. Nothing was recorded.',
-        )
-      }
-    }
-
-    // Defence in depth against a head that under-reports: the bytes are about
-    // to be held in memory to be hashed, so the ceiling is checked again here
-    // rather than assumed from the reserve-time check.
-    const hardLimit = maxDirectUploadReportBytes()
-    if (declaredBytes > hardLimit) {
+    if (head.byteSize > hardLimit) {
       throw new UploadError(
         'too_large',
-        `The reservation is for ${declaredBytes} bytes, over the current ${hardLimit}-byte ` +
+        `The uploaded object is ${head.byteSize} bytes, over the current ${hardLimit}-byte ` +
           'cap. Nothing was recorded.',
+      )
+    }
+
+    // NOT pinned by the signature — the presigner marks content-type unsignable,
+    // so the holder of the URL could have PUT anything (see the module header).
+    // This check is the only thing that makes the stored media type the reserved
+    // one, so it is unconditional: an object whose type storage will not state
+    // is refused rather than assumed correct.
+    const storedType = (head.contentType?.split(';')[0] ?? '').trim().toLowerCase()
+    if (storedType !== claimed.content_type) {
+      throw new UploadError(
+        'object_mismatch',
+        `The uploaded object is stored as "${storedType || '(no media type stated)'}", but ` +
+          `"${claimed.content_type}" was reserved. The signed URL does not pin the media ` +
+          'type, so this is checked here and nothing was recorded.',
       )
     }
 
@@ -493,7 +654,13 @@ export async function finalizeReportUpload(
       )
     }
 
-    const body = Buffer.from(object.body)
+    // A view over the bytes the adapter already materialised, not a second copy
+    // of them. `Buffer.from(uint8array)` allocates and copies, which on a
+    // 32 MB report doubles peak resident memory on a serverless function for no
+    // benefit — nothing else holds a reference to `object.body`.
+    const body = Buffer.isBuffer(object.body)
+      ? object.body
+      : Buffer.from(object.body.buffer, object.body.byteOffset, object.body.byteLength)
 
     if (body.byteLength !== declaredBytes) {
       throw new UploadError(
@@ -523,7 +690,7 @@ export async function finalizeReportUpload(
       platformId: claimed.platform_id,
       researchRunId: claimed.research_run_id,
       promptVersion: claimed.prompt_version,
-      reportDate: toIsoDate(claimed.report_date),
+      reportDate: claimed.report_date_text ?? toIsoDate(claimed.report_date),
       mode: claimed.processing_mode,
       declaredContentType: claimed.content_type,
       originalFilename: claimed.original_filename,
@@ -536,22 +703,38 @@ export async function finalizeReportUpload(
       complete: true,
       replacePrevious: claimed.replace_previous,
       origin: 'direct_upload',
+      reservationId,
       actorId,
       actorEmail,
       body,
     })
+    committed = outcome
 
-    // --- 4. Settle. --------------------------------------------------------
+    // --- 4. Settle, or reconcile. ------------------------------------------
+    //
+    // The report now exists. So this statement's job is no longer "close a
+    // finalizing row" — it is "make this row say what is true", from whatever
+    // state it is in. A sweep may have flipped it to 'failed' while intake was
+    // running (the sweep cannot abort a live finalize; it can only guess that
+    // one is dead). Reconciling out of that guess is exactly the recovery the
+    // sweep's hedged wording promises, and it is why the sweep never sets a
+    // report_id: a row it settled is recognisable here as recoverable.
     const settled = await sqlOne<{ id: string }>(
       `UPDATE research_upload_reservations
-          SET state = 'finalized', report_id = $2, settled_at = now(), updated_at = now()
-        WHERE id = $1 AND state = 'finalizing'
+          SET state = 'finalized',
+              report_id = $2,
+              failure_reason = NULL,
+              settled_at = now(),
+              updated_at = now()
+        WHERE id = $1
+          AND (state = 'finalizing' OR (state IN ('failed', 'expired') AND report_id IS NULL))
         RETURNING id`,
       [reservationId, outcome.reportId],
     )
     if (!settled) {
-      // The report exists and is safe; only this row's record of how it arrived
-      // is missing. Say so rather than implying the report was lost.
+      // Only reachable when the row already names a report — nothing to fix,
+      // and nothing that may be overwritten. The report is safe either way; say
+      // so rather than implying the bytes were lost.
       throw new UploadError(
         'commit_failed',
         `The report was recorded as ${outcome.reportId.slice(0, 8)}…, but the upload ` +
@@ -561,10 +744,17 @@ export async function finalizeReportUpload(
 
     return { ...outcome, reservationId, stagingKey: claimed.storage_key }
   } catch (error) {
-    // A reservation left in 'finalizing' is fail-closed already — no other
-    // finalize can claim it — but it is not readable as an outcome. Every exit
-    // from here states why.
-    await settleFailure(reservationId, failureReasonFor(error))
+    // Before intake commits, a reservation left in 'finalizing' is fail-closed
+    // already — no other finalize can claim it — but it is not readable as an
+    // outcome, so every exit states why.
+    //
+    // After intake commits, marking it failed would be a false statement: the
+    // report, its job, and its audit_log row exist. The row stays as it is and
+    // the error is raised; the reconciling UPDATE above is what closes it if the
+    // finalize is retried.
+    if (!committed) {
+      await settleFailure(reservationId, failureReasonFor(error))
+    }
     throw error
   }
 }
@@ -604,14 +794,32 @@ async function settleFailure(reservationId: string, reason: string): Promise<voi
  * could not be finalized" is not something an operator can act on. This read
  * happens only on the failure path, so the happy path stays one statement.
  */
-async function unclaimableError(reservationId: string): Promise<UploadError> {
-  const row = await sqlOne<{ state: string; expires_at: Date; report_id: string | null }>(
-    'SELECT state, expires_at, report_id FROM research_upload_reservations WHERE id = $1',
+async function unclaimableError(reservationId: string, actorId: string): Promise<UploadError> {
+  const row = await sqlOne<{
+    state: string
+    expires_at: Date
+    report_id: string | null
+    created_by: string | null
+  }>(
+    'SELECT state, expires_at, report_id, created_by FROM research_upload_reservations WHERE id = $1',
     [reservationId],
   )
 
   if (!row) {
     return new UploadError('not_found', 'That upload reservation does not exist.')
+  }
+
+  // Checked before state, because who this belongs to is the more fundamental
+  // refusal: a different operator's reservation is not this operator's to close
+  // whatever state it is in. The other operator is not named — an operator who
+  // does not own this row has no claim on knowing who does.
+  if (row.created_by !== actorId) {
+    return new UploadError(
+      'not_owner',
+      'That upload was reserved by a different operator, so it is not yours to finalize. ' +
+        'The signed URL was issued to them and the report has to be recorded under the ' +
+        'identity that authorised the write. Reserve your own upload.',
+    )
   }
 
   switch (row.state) {
@@ -666,28 +874,58 @@ export interface SweepOutcome {
  * unreadable as outcomes, and an operator looking at a run should be able to
  * see that an upload ended rather than that it merely stopped.
  *
+ * Called from `reserveReportUpload`, not from a scheduler: this platform has no
+ * cron for the app (Phase 0 records host scheduling as PARTIAL), and a lifecycle
+ * documented in three places and executed nowhere is worse than an absent one.
+ * Both statements are bounded so a long-neglected table cannot turn one
+ * operator's reserve into an unbounded write.
+ *
+ * On the stale-'finalizing' scan, note what this does NOT claim. The sweep
+ * cannot abort a finalize that is still running, so it cannot know that a slow
+ * one is dead — it can only observe that none has reported back. So it states a
+ * hedge rather than a fact, and it deliberately leaves `report_id` NULL, which
+ * is what makes the row recognisable to `finalizeReportUpload` as recoverable:
+ * a finalize that commits after being swept reconciles this row to 'finalized'
+ * rather than leaving a committed report described by a row that says its
+ * upload failed.
+ *
  * This removes nothing from storage. `StorageAdapter` has no delete verb by
  * design (the objects it holds are evidence), so the orphaned staging objects
  * are removed by an R2 lifecycle rule on the `uploads/` prefix.
  * NAMED PREREQUISITE: that lifecycle rule does not exist yet and needs the R2
- * token that is still blocked.
+ * token that is still blocked — which is why `directUploadReady()` gates the
+ * whole path.
  */
+const SWEEP_BATCH = 200
+
 export async function sweepUploadReservations(): Promise<SweepOutcome> {
   const expired = await sql<{ id: string }>(
     `UPDATE research_upload_reservations
         SET state = 'expired', settled_at = now(), updated_at = now()
-      WHERE state = 'pending' AND expires_at <= now()
+      WHERE id IN (
+        SELECT id FROM research_upload_reservations
+         WHERE state = 'pending' AND expires_at <= now()
+         ORDER BY expires_at
+         LIMIT ${SWEEP_BATCH}
+      )
       RETURNING id`,
   )
 
   const abandoned = await sql<{ id: string }>(
     `UPDATE research_upload_reservations
         SET state = 'failed',
-            failure_reason = 'Finalization did not complete within the allowed window.',
+            failure_reason = 'Finalization has not reported an outcome within the allowed '
+                             || 'window. Whether it is dead is not known from here; if it '
+                             || 'later completes, this reservation is reconciled to finalized.',
             settled_at = now(),
             updated_at = now()
-      WHERE state = 'finalizing'
-        AND finalize_started_at <= now() - ($1::int * interval '1 second')
+      WHERE id IN (
+        SELECT id FROM research_upload_reservations
+         WHERE state = 'finalizing'
+           AND finalize_started_at <= now() - ($1::int * interval '1 second')
+         ORDER BY finalize_started_at
+         LIMIT ${SWEEP_BATCH}
+      )
       RETURNING id`,
     [finalizeStaleSeconds()],
   )

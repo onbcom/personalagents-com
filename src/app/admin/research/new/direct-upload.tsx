@@ -173,9 +173,15 @@ export function DirectUpload({
         return
       }
       if (!response.ok) {
+        // Deliberately not diagnosed. A 400 here can be an expired reservation,
+        // a bucket CORS policy that does not permit this PUT, or a size that is
+        // not the reserved one — and guessing one of those in the message sent
+        // the last reviewer chasing the wrong cause. State the status and what
+        // is certain: nothing was recorded.
         fail(
           `Private storage refused the upload (HTTP ${response.status}). Nothing was ` +
-            'recorded. This usually means the reservation expired mid-upload — try again.',
+            'recorded, and nothing on the server changed. If this repeats, the bucket ' +
+            'CORS policy or the reservation window is the place to look.',
         )
         return
       }

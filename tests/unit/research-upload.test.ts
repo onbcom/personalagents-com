@@ -29,13 +29,18 @@
 import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { sqlMock, sqlOneMock } = vi.hoisted(() => ({
+const { sqlMock, sqlOneMock, clientQueryMock } = vi.hoisted(() => ({
   sqlMock: vi.fn(),
   sqlOneMock: vi.fn(),
+  clientQueryMock: vi.fn(),
 }))
+// `transaction` runs its callback against a client, so the fake client is what
+// the reserve path's advisory lock, cap/rate count, and INSERT all go through.
 vi.mock('../../src/lib/db', () => ({
   sql: sqlMock,
   sqlOne: sqlOneMock,
+  transaction: (fn: (client: { query: typeof clientQueryMock }) => unknown) =>
+    fn({ query: clientQueryMock }),
 }))
 
 const { presignUploadMock, headObjectMock, getObjectMock, putObjectMock } = vi.hoisted(() => ({
@@ -133,6 +138,7 @@ function buildReservationRow(overrides: Record<string, unknown> = {}) {
     research_run_id: RUN_ID,
     prompt_version: DEEP_RESEARCH_PROMPT_VERSION,
     report_date: '2026-08-06',
+    report_date_text: '2026-08-06',
     processing_mode: 'hermes_job',
     content_type: 'text/markdown',
     byte_size: BYTES.byteLength,
@@ -184,7 +190,29 @@ function primeMatchingObject(): void {
   })
 }
 
+/** The reserve transaction's script: advisory lock, then counts, then insert. */
+function primeReserveTransaction(
+  counts: { active: number; recent: number } = { active: 0, recent: 0 },
+  inserted: { id: string } | null = { id: RESERVATION_ID },
+): void {
+  clientQueryMock.mockReset()
+  clientQueryMock.mockImplementation(async (text: string) => {
+    if (text.includes('pg_advisory_xact_lock')) return { rows: [] }
+    if (text.includes('count(*)')) {
+      return { rows: [{ active: String(counts.active), recent: String(counts.recent) }] }
+    }
+    if (text.includes('INSERT INTO research_upload_reservations')) {
+      return { rows: inserted ? [inserted] : [] }
+    }
+    return { rows: [] }
+  })
+}
+
 beforeEach(() => {
+  // The feature is fail-closed by default; every reserve test below is testing
+  // what happens once the owner has asserted the bucket is provisioned.
+  process.env.R2_DIRECT_UPLOAD_READY = 'true'
+  primeReserveTransaction()
   sqlMock.mockReset()
   sqlOneMock.mockReset()
   presignUploadMock.mockReset()
@@ -243,7 +271,7 @@ describe('reserveReportUpload', () => {
   })
 
   it('inserts the reservation row before signing the URL', async () => {
-    sqlOneMock.mockResolvedValueOnce(PLATFORM).mockResolvedValueOnce({ id: RESERVATION_ID })
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
     presignUploadMock.mockResolvedValueOnce({
       url: 'https://storage.example/signed',
       expiresAt: new Date(Date.now() + 900_000),
@@ -252,17 +280,20 @@ describe('reserveReportUpload', () => {
 
     await reserveReportUpload(baseReserveInput())
 
-    // The insert is sqlOneMock's second call; global call order proves it
-    // happened before the (separately mocked) presign call.
-    const insertOrder = sqlOneMock.mock.invocationCallOrder[1]
+    // Global call order proves the INSERT happened before the (separately
+    // mocked) presign call: a signed URL with no reservation behind it is a
+    // browser-facing credential with no audit record.
+    const insertCall = clientQueryMock.mock.calls.findIndex((call) =>
+      String(call[0]).includes('INSERT INTO research_upload_reservations'),
+    )
+    expect(insertCall).toBeGreaterThanOrEqual(0)
+    const insertOrder = clientQueryMock.mock.invocationCallOrder[insertCall]
     const presignOrder = presignUploadMock.mock.invocationCallOrder[0]
-    expect(insertOrder).toBeDefined()
-    expect(presignOrder).toBeDefined()
     expect(insertOrder).toBeLessThan(presignOrder as number)
   })
 
   it('signs a random staging key, never the content-addressed or filename-bearing one', async () => {
-    sqlOneMock.mockResolvedValueOnce(PLATFORM).mockResolvedValueOnce({ id: RESERVATION_ID })
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
     presignUploadMock.mockResolvedValueOnce({
       url: 'https://storage.example/signed',
       expiresAt: new Date(Date.now() + 900_000),
@@ -281,7 +312,7 @@ describe('reserveReportUpload', () => {
   })
 
   it('pins the same contentType and byteSize on the presigned request as on the row', async () => {
-    sqlOneMock.mockResolvedValueOnce(PLATFORM).mockResolvedValueOnce({ id: RESERVATION_ID })
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
     presignUploadMock.mockResolvedValueOnce({
       url: 'https://storage.example/signed',
       expiresAt: new Date(Date.now() + 900_000),
@@ -296,7 +327,7 @@ describe('reserveReportUpload', () => {
   })
 
   it('marks the reservation failed and raises storage_failed when signing throws', async () => {
-    sqlOneMock.mockResolvedValueOnce(PLATFORM).mockResolvedValueOnce({ id: RESERVATION_ID })
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
     presignUploadMock.mockRejectedValueOnce(new Error('bucket unreachable'))
 
     const failure = await reserveReportUpload(baseReserveInput()).catch((error) => error)
@@ -339,7 +370,12 @@ describe('finalizeReportUpload', () => {
     ['expired', 'not_claimable'],
   ] as const)('explains a %s reservation as %s without calling intake', async (state, code) => {
     sqlOneMock.mockResolvedValueOnce(null) // claim finds nothing
-    sqlOneMock.mockResolvedValueOnce({ state, expires_at: new Date(), report_id: null })
+    sqlOneMock.mockResolvedValueOnce({
+      state,
+      expires_at: new Date(),
+      report_id: null,
+      created_by: ACTOR_ID,
+    })
 
     await expect(finalizeReportUpload(baseFinalizeInput())).rejects.toMatchObject({ code })
     expect(intakeResearchReportMock).not.toHaveBeenCalled()
@@ -372,7 +408,12 @@ describe('finalizeReportUpload', () => {
         return { id: RESERVATION_ID }
       }
       // The explanatory read for the loser.
-      return { state: 'finalizing', expires_at: new Date(Date.now() + 60_000), report_id: null }
+      return {
+        state: 'finalizing',
+        expires_at: new Date(Date.now() + 60_000),
+        report_id: null,
+        created_by: ACTOR_ID,
+      }
     })
     primeMatchingObject()
     intakeResearchReportMock.mockResolvedValue(intakeOutcome())
@@ -467,6 +508,7 @@ describe('finalizeReportUpload', () => {
       research_run_id: RUN_ID,
       processing_mode: 'manual',
       report_date: '2026-05-01',
+      report_date_text: '2026-05-01',
       operator_citation_urls: ['https://example.com/pricing'],
       notes: 'From the direct-upload path.',
       replace_previous: true,
@@ -491,8 +533,16 @@ describe('finalizeReportUpload', () => {
         replacePrevious: true,
       }),
     )
-    // Not the reservation caller's identity — the operator who reserved it.
-    expect(intakeResearchReportMock.mock.calls[0]?.[0]).not.toHaveProperty('reservationId')
+    // Provenance the log would otherwise not carry: which path the bytes
+    // arrived on, and which reservation's signed URL wrote them. Enforcing
+    // `created_by = actor` at claim time makes reserver and finalizer the same
+    // person, so one actorId is the whole truth about who did this.
+    expect(intakeResearchReportMock.mock.calls[0]?.[0]).toMatchObject({
+      origin: 'direct_upload',
+      reservationId: RESERVATION_ID,
+      actorId: ACTOR_ID,
+      actorEmail: ACTOR_EMAIL,
+    })
 
     expect(sqlOneMock.mock.calls[1]?.[0]).toMatch(/SET state = 'finalized'/)
     expect(sqlOneMock.mock.calls[1]?.[1]).toEqual([RESERVATION_ID, 'report-9'])
@@ -572,5 +622,236 @@ describe('sweepUploadReservations', () => {
     expect(putObjectMock).not.toHaveBeenCalled()
     expect(headObjectMock).not.toHaveBeenCalled()
     expect(getObjectMock).not.toHaveBeenCalled()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Fail-closed readiness, and bounds on minting write credentials
+// ---------------------------------------------------------------------------
+
+describe('reserveReportUpload, bounded', () => {
+  it('refuses to sign anything at all unless the owner has asserted readiness', async () => {
+    delete process.env.R2_DIRECT_UPLOAD_READY
+
+    await expect(reserveReportUpload(baseReserveInput())).rejects.toMatchObject({
+      code: 'not_ready',
+    })
+    // Nothing was read, nothing was written, nothing was signed. The bucket's
+    // CORS policy and uploads/ lifecycle rule are Cloudflare-side prerequisites
+    // this application cannot create, so the honest state is off.
+    expect(sqlOneMock).not.toHaveBeenCalled()
+    expect(clientQueryMock).not.toHaveBeenCalled()
+    expect(presignUploadMock).not.toHaveBeenCalled()
+  })
+
+  it('treats any value other than the exact string "true" as not ready', async () => {
+    process.env.R2_DIRECT_UPLOAD_READY = '1'
+    await expect(reserveReportUpload(baseReserveInput())).rejects.toMatchObject({
+      code: 'not_ready',
+    })
+  })
+
+  it('refuses when the operator already holds the maximum open reservations', async () => {
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
+    primeReserveTransaction({ active: 3, recent: 0 })
+
+    await expect(reserveReportUpload(baseReserveInput())).rejects.toMatchObject({
+      code: 'rate_limited',
+    })
+    // The cap is decided inside the transaction that would have inserted, so a
+    // refusal cannot leave a row and cannot race a concurrent reserve.
+    const inserted = clientQueryMock.mock.calls.some((call) =>
+      String(call[0]).includes('INSERT INTO research_upload_reservations'),
+    )
+    expect(inserted).toBe(false)
+    expect(presignUploadMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses when the operator has exceeded the rate window', async () => {
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
+    primeReserveTransaction({ active: 0, recent: 12 })
+
+    await expect(reserveReportUpload(baseReserveInput())).rejects.toMatchObject({
+      code: 'rate_limited',
+    })
+    expect(presignUploadMock).not.toHaveBeenCalled()
+  })
+
+  it('takes a per-operator advisory lock so two reserves cannot both pass the cap', async () => {
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
+    presignUploadMock.mockResolvedValueOnce({
+      url: 'https://storage.example/signed',
+      expiresAt: new Date(Date.now() + 900_000),
+      requiredHeaders: {},
+    })
+
+    await reserveReportUpload(baseReserveInput())
+
+    const lock = clientQueryMock.mock.calls[0]
+    expect(String(lock?.[0])).toContain('pg_advisory_xact_lock')
+    expect(lock?.[1]).toEqual([`research_upload_reservations:${ACTOR_ID}`])
+  })
+
+  it('sweeps stale reservations on the reserve path, and a sweep failure does not block', async () => {
+    sqlMock.mockRejectedValue(new Error('sweep exploded'))
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
+    presignUploadMock.mockResolvedValueOnce({
+      url: 'https://storage.example/signed',
+      expiresAt: new Date(Date.now() + 900_000),
+      requiredHeaders: {},
+    })
+
+    // The sweep is housekeeping wired to a real code path, not a precondition:
+    // it runs, and its failure never costs the operator their upload.
+    await expect(reserveReportUpload(baseReserveInput())).resolves.toMatchObject({
+      reservationId: RESERVATION_ID,
+    })
+    expect(sqlMock).toHaveBeenCalled()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// One upload, one identity
+// ---------------------------------------------------------------------------
+
+describe('finalizeReportUpload ownership', () => {
+  const OTHER_ACTOR = '55555555-5555-4555-8555-555555555555'
+
+  it('refuses a different authorised operator, and does not touch the reservation', async () => {
+    sqlOneMock
+      .mockResolvedValueOnce(null) // the ownership-scoped claim matches nothing
+      .mockResolvedValueOnce({
+        state: 'pending',
+        expires_at: new Date(Date.now() + 60_000),
+        report_id: null,
+        created_by: ACTOR_ID,
+      })
+
+    const failure = await finalizeReportUpload(
+      baseFinalizeInput({ actorId: OTHER_ACTOR, actorEmail: 'other@onlinebusiness.com' }),
+    ).catch((error) => error)
+
+    expect(failure).toBeInstanceOf(UploadError)
+    expect(failure).toMatchObject({ code: 'not_owner' })
+    // The other operator is not named: someone who does not own this row has no
+    // claim on knowing who does.
+    expect(String((failure as UploadError).message)).not.toContain(ACTOR_ID)
+    expect(intakeResearchReportMock).not.toHaveBeenCalled()
+    // And the reservation is left alone — a stranger's failed attempt must not
+    // be able to burn the owner's live reservation.
+    expect(sqlMock).not.toHaveBeenCalledWith(
+      expect.stringMatching(/SET state = 'failed'/),
+      expect.anything(),
+    )
+  })
+
+  it('scopes the claiming UPDATE to the reservation owner', async () => {
+    sqlOneMock.mockResolvedValueOnce(buildReservationRow())
+    primeMatchingObject()
+    intakeResearchReportMock.mockResolvedValueOnce(intakeOutcome())
+    sqlOneMock.mockResolvedValueOnce({ id: RESERVATION_ID })
+
+    await finalizeReportUpload(baseFinalizeInput())
+
+    expect(String(sqlOneMock.mock.calls[0]?.[0])).toMatch(/created_by = \$2/)
+    expect(sqlOneMock.mock.calls[0]?.[1]).toEqual([RESERVATION_ID, ACTOR_ID])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Bounds before the read, and recovery after the commit
+// ---------------------------------------------------------------------------
+
+describe('finalizeReportUpload bounds and recovery', () => {
+  it('refuses an object whose size storage will not state, before reading it', async () => {
+    sqlOneMock.mockResolvedValueOnce(buildReservationRow())
+    headObjectMock.mockResolvedValue({ exists: true, contentType: 'text/markdown' })
+
+    await expect(finalizeReportUpload(baseFinalizeInput())).rejects.toMatchObject({
+      code: 'object_mismatch',
+    })
+    // The head is the ONLY bound that exists before the whole object is read
+    // into memory, so an unmeasured object is refused rather than read.
+    expect(getObjectMock).not.toHaveBeenCalled()
+    expect(intakeResearchReportMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses an object whose type storage will not state', async () => {
+    sqlOneMock.mockResolvedValueOnce(buildReservationRow())
+    headObjectMock.mockResolvedValue({ exists: true, byteSize: BYTES.byteLength })
+
+    // The signature does not pin content-type, so this check is the only thing
+    // that makes the stored media type the reserved one. Absent is a mismatch.
+    await expect(finalizeReportUpload(baseFinalizeInput())).rejects.toMatchObject({
+      code: 'object_mismatch',
+    })
+    expect(getObjectMock).not.toHaveBeenCalled()
+  })
+
+  it('reconciles to finalized when a sweep marked the row failed mid-finalize', async () => {
+    sqlOneMock.mockResolvedValueOnce(buildReservationRow())
+    primeMatchingObject()
+    intakeResearchReportMock.mockResolvedValueOnce(intakeOutcome({ reportId: 'report-7' }))
+    sqlOneMock.mockResolvedValueOnce({ id: RESERVATION_ID }) // the reconciling settle
+
+    await finalizeReportUpload(baseFinalizeInput())
+
+    // The settling statement accepts a row the sweep already flipped, provided
+    // it names no report — which is exactly why the sweep leaves report_id NULL.
+    const settleSql = String(sqlOneMock.mock.calls[1]?.[0])
+    expect(settleSql).toMatch(/state = 'finalizing'/)
+    expect(settleSql).toMatch(/state IN \('failed', 'expired'\) AND report_id IS NULL/)
+    expect(settleSql).toMatch(/failure_reason = NULL/)
+  })
+
+  it('never records a failure once intake has committed the report', async () => {
+    sqlOneMock.mockResolvedValueOnce(buildReservationRow())
+    primeMatchingObject()
+    intakeResearchReportMock.mockResolvedValueOnce(intakeOutcome({ reportId: 'report-8' }))
+    sqlOneMock.mockResolvedValueOnce(null) // the settle matches nothing
+
+    const failure = await finalizeReportUpload(baseFinalizeInput()).catch((error) => error)
+
+    expect(failure).toMatchObject({ code: 'commit_failed' })
+    // The report, its job, and its audit_log row exist. Writing state='failed'
+    // here would produce a row asserting this upload failed while the report it
+    // created sits in the database unreferenced by it.
+    expect(sqlMock).not.toHaveBeenCalledWith(
+      expect.stringMatching(/SET state = 'failed'/),
+      expect.anything(),
+    )
+  })
+
+  it('still records a failure when the bytes are refused before intake runs', async () => {
+    sqlOneMock.mockResolvedValueOnce(buildReservationRow())
+    headObjectMock.mockResolvedValue({ exists: false })
+
+    await expect(finalizeReportUpload(baseFinalizeInput())).rejects.toMatchObject({
+      code: 'object_missing',
+    })
+    expect(sqlMock).toHaveBeenCalledWith(
+      expect.stringMatching(/SET state = 'failed'/),
+      expect.arrayContaining([RESERVATION_ID]),
+    )
+  })
+})
+
+describe('sweepUploadReservations', () => {
+  it('is bounded and states a hedge, not a diagnosis, about a stale finalize', async () => {
+    sqlMock.mockResolvedValue([])
+
+    await sweepUploadReservations()
+
+    const [expiredSql] = sqlMock.mock.calls[0] ?? []
+    const [staleSql] = sqlMock.mock.calls[1] ?? []
+    // Bounded: this runs on an operator's reserve, so a long-neglected table
+    // must not turn one reserve into an unbounded write.
+    expect(String(expiredSql)).toMatch(/LIMIT \d+/)
+    expect(String(staleSql)).toMatch(/LIMIT \d+/)
+    // The sweep cannot abort a live finalize, so it cannot know one is dead.
+    expect(String(staleSql)).toContain('has not reported an outcome')
+    expect(String(staleSql)).toContain('reconciled to finalized')
+    // And it never names a report, which is what leaves the row recoverable.
+    expect(String(staleSql)).not.toMatch(/report_id\s*=/)
   })
 })

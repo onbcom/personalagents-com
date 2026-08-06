@@ -16,6 +16,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireOperator } from '@/lib/session'
 import { IntakeError, intakeResearchReport } from '@/lib/research/intake'
+import type { IntakeOutcome } from '@/lib/research/intake'
 import {
   UploadError,
   finalizeReportUpload,
@@ -56,6 +57,86 @@ function splitUrls(raw: string): string[] {
     .split(/[\s,]+/)
     .map((line) => line.trim())
     .filter(Boolean)
+}
+
+/**
+ * What actually happened to the operator's bytes, said by disposition.
+ *
+ * Branching on `outcome.duplicate` — which is what both intake paths used to do
+ * — conflates two different events, because intake sets it for `duplicate` AND
+ * for `in_flight`. Those are not the same thing: `duplicate` means these exact
+ * bytes were already on file, and `in_flight` means the bytes were DIFFERENT and
+ * were discarded because the run still has work outstanding. Telling an operator
+ * their new report was a byte-identical duplicate when it was not is a false
+ * statement about their own submission.
+ *
+ * `quarantine` was worse: it fell through to the success message and reported a
+ * job as queued when intake had inserted that job already cancelled and held the
+ * report for identity review.
+ *
+ * `identityWarnings` and `quarantineReason` carry intake's own explanation, so
+ * they are surfaced rather than dropped.
+ */
+function intakeMessage(
+  outcome: IntakeOutcome,
+  context: { verified?: string },
+): ActionState {
+  const warnings = outcome.identityWarnings.length
+    ? `\n\n${outcome.identityWarnings.join('\n')}`
+    : ''
+  const report = outcome.reportId.slice(0, 8)
+  const job = outcome.jobId.slice(0, 8)
+
+  switch (outcome.disposition) {
+    case 'duplicate':
+      return {
+        ok: true,
+        message:
+          'These exact bytes were already on file for this run, so nothing was written ' +
+          `again. The existing import is report ${report}… on job ${job}….${warnings}`,
+      }
+
+    case 'in_flight':
+      return {
+        ok: true,
+        message:
+          'Not recorded, and NOT because it duplicated anything: this run still has ' +
+          `work outstanding on job ${job}… (report ${report}…), so a second job was not ` +
+          'queued. These bytes were discarded. Finish or cancel that job, then submit ' +
+          `this report again if it should replace the one on file.${warnings}`,
+      }
+
+    case 'quarantine':
+      return {
+        ok: true,
+        message:
+          `Held for identity review as report ${report}… — NOT queued. Job ${job}… was ` +
+          'created already cancelled, and nothing will process this report until someone ' +
+          'resolves whose bytes these are.' +
+          (outcome.quarantineReason ? `\n\nReason: ${outcome.quarantineReason}` : '') +
+          warnings,
+      }
+
+    default: {
+      const truncation = outcome.completenessMarkerPresent
+        ? ''
+        : ' The report is missing its terminal completeness marker, which usually means ' +
+          'it was cut off — check it before processing.'
+      const replaced = outcome.supersededReportId
+        ? ` It supersedes report ${outcome.supersededReportId.slice(0, 8)}….`
+        : ''
+      return {
+        ok: true,
+        message:
+          (context.verified ?? '') +
+          `Stored (sha256 ${outcome.contentSha256.slice(0, 12)}…) with ` +
+          `${outcome.citationCount} citation(s) and queued as job ${job}….${replaced} ` +
+          'Nothing is verified and nothing is public: no claim exists yet.' +
+          truncation +
+          warnings,
+      }
+    }
+  }
 }
 
 function optionalString(form: FormData, field: string): string | null {
@@ -135,29 +216,7 @@ export async function submitResearchReportAction(
 
     revalidatePath('/admin/')
 
-    if (outcome.duplicate) {
-      return {
-        ok: true,
-        message:
-          'This run had already submitted these exact bytes, so nothing was written ' +
-          `again. The existing import is report ${outcome.reportId.slice(0, 8)}… on ` +
-          `job ${outcome.jobId.slice(0, 8)}….`,
-      }
-    }
-
-    const truncationWarning = outcome.completenessMarkerPresent
-      ? ''
-      : ' The report is missing its terminal completeness marker, which usually means ' +
-        'it was cut off — check it before processing.'
-
-    return {
-      ok: true,
-      message:
-        `Stored (sha256 ${outcome.contentSha256.slice(0, 12)}…) with ` +
-        `${outcome.citationCount} citation(s), and queued for ${mode} processing as job ` +
-        `${outcome.jobId.slice(0, 8)}…. Nothing is verified and nothing is public: no ` +
-        `claim exists yet.${truncationWarning}`,
-    }
+    return intakeMessage(outcome, {})
   } catch (error) {
     console.error('[admin research intake]', error)
 
@@ -184,11 +243,17 @@ export async function submitResearchReportAction(
 /**
  * What the browser gets back when an upload is authorised.
  *
- * The signed URL and its required headers are the only storage detail that ever
- * leaves the server, and they leave it only in the response to an authenticated
- * operator's reserve call. No R2 account id, endpoint, bucket, key id, or secret
- * appears here — the browser is given permission to write one object of one size
- * and one type for a few minutes, and nothing else.
+ * What the signed URL necessarily discloses, stated exactly, because an earlier
+ * version of this comment claimed the opposite: a SigV4 presigned URL is
+ * addressed to the bucket, so it carries the bucket name and the account-scoped
+ * endpoint host, and its `X-Amz-Credential` parameter carries the R2 access key
+ * id. Those are non-secret identifiers and they cannot be withheld — a URL
+ * without them is not a URL. What it does NOT carry is the secret access key:
+ * only a derived signature, scoped to one key, one size, and a few minutes.
+ *
+ * The consequence for callers: this value is a short-lived credential, so it is
+ * never logged, never persisted, and never sent anywhere but the response to the
+ * authenticated operator who asked for it.
  */
 export type ReserveState =
   | {
@@ -288,30 +353,11 @@ export async function finalizeReportUploadAction(
 
     revalidatePath('/admin/')
 
-    if (outcome.duplicate) {
-      return {
-        ok: true,
-        message:
-          'These exact bytes were already on file for this run, so nothing was written ' +
-          `again. The existing import is report ${outcome.reportId.slice(0, 8)}… on job ` +
-          `${outcome.jobId.slice(0, 8)}….`,
-      }
-    }
-
-    const truncationWarning = outcome.completenessMarkerPresent
-      ? ''
-      : ' The report is missing its terminal completeness marker, which usually means ' +
-        'it was cut off — check it before processing.'
-
-    return {
-      ok: true,
-      message:
-        `Uploaded and verified: the stored object hashes to ${outcome.contentSha256.slice(0, 12)}…, ` +
-        'which is the digest that was declared before the upload was authorised. Recorded ' +
-        `with ${outcome.citationCount} citation(s) and queued as job ${outcome.jobId.slice(0, 8)}…. ` +
-        'Nothing is verified and nothing is public: no claim exists yet.' +
-        truncationWarning,
-    }
+    return intakeMessage(outcome, {
+      verified:
+        'Uploaded and verified: the stored object hashes to the digest that was declared ' +
+        'before the upload was authorised. ',
+    })
   } catch (error) {
     console.error('[admin research finalize]', error)
 

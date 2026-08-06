@@ -97,6 +97,37 @@
 }
 
 @layer components {
+  /*
+   * Subtle entrance transition for hero content, CSS-only and zero-JS.
+   *
+   * `both` fill mode means the `from` state (opacity 0) applies immediately
+   * on paint, before the animation even runs, so there is nothing for a
+   * script to "reveal" — the element simply fades/lifts into place the
+   * first time the page renders it, then holds its `to` state forever
+   * (`animation-fill-mode: both` keeps the end state after the animation
+   * completes, no `animation-iteration-count: infinite` is used, and there
+   * is no IntersectionObserver re-triggering it on scroll).
+   *
+   * The global `prefers-reduced-motion: reduce` block above already forces
+   * every animation's duration to 0.01ms and iteration count to 1, so a
+   * reduced-motion visitor sees the final state almost instantly with no
+   * extra rule needed here.
+   */
+  @keyframes pa-fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .pa-fade-up {
+    animation: pa-fade-up 0.6s ease-out both;
+  }
+
   /* Skip link: present in the DOM, revealed on focus. */
   .skip-link {
     position: absolute;

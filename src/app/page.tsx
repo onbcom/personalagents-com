@@ -46,8 +46,8 @@ export default function HomePage() {
           className="pointer-events-none absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-neural-600/20 blur-3xl"
         />
 
-        <div className="relative mx-auto grid max-w-6xl gap-12 px-5 py-24 lg:grid-cols-12 lg:py-32">
-          <div className="lg:col-span-7">
+        <div className="relative mx-auto grid max-w-6xl gap-12 px-5 lg:grid-cols-12 py-24 lg:py-32">
+          <div className="pa-fade-up lg:col-span-7">
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-kinetic-400">
               Independent · Evidence-backed
             </p>
@@ -146,8 +146,8 @@ export default function HomePage() {
       </section>
 
       {/* Closing CTA */}
-      <section className="border-y border-space-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-16 sm:flex-row sm:items-center sm:justify-between">
+      <section className="border-y border-space-200 bg-white py-20 lg:py-24">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-xl">
             <h2 className="text-2xl sm:text-3xl">
               Not sure which platform fits how you actually work?

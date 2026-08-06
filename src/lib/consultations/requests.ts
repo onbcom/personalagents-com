@@ -395,17 +395,33 @@ async function reconcileConfirmedSend(
  * row and report what it actually says — the persisted state is authoritative,
  * and the caller's expectation is not.
  *
- * Order matters. 'sent' and 'sending' describe what the row IS and are answered
- * before the attempt bound, so a request that has already been announced is
- * never reported as exhausted. 'sent' is answered first of all, which is what
- * makes every path here incapable of demoting a confirmed delivery.
+ * Order matters. 'sent' is answered first of all, which is what makes every path
+ * here incapable of demoting a confirmed delivery.
+ *
+ * "In flight" is answered second — but from the LEASE, not from the state
+ * column. `owner_alert_state = 'sending'` does not mean an attempt is happening;
+ * it means one claimed the row, and the claim expires. Answering it from the
+ * state alone is what made a row whose invocation was killed mid-send report
+ * `in_flight` on every retry forever: nothing was in flight, the lease had long
+ * expired, and at the attempt bound `CLAIMABLE_ROW` could never hand the row out
+ * again — so the promise "reload in a moment to see how it ended" described an
+ * attempt that had already ended, about a person nobody would ever be told
+ * about. `ownerAlertAttemptIsLive` is the same window the claim honours, which
+ * is the point of it being one exported predicate rather than three readings of
+ * one column.
+ *
+ * The attempt bound is answered after liveness and before the remaining states,
+ * so an expired 'sending' row that has spent every attempt is reported as
+ * exhausted — which is what the detail screen already tells an operator about
+ * the same row, and is the truth: it will not be retried.
  */
 async function explainFromCurrentState(requestId: string): Promise<OwnerAlertOutcome> {
   const current = await sqlOne<{
     owner_alert_state: OwnerAlertState
     owner_alert_attempts: number
+    owner_alert_last_attempt_at: Date | null
   }>(
-    `SELECT owner_alert_state, owner_alert_attempts
+    `SELECT owner_alert_state, owner_alert_attempts, owner_alert_last_attempt_at
        FROM consultation_requests
       WHERE id = $1
         AND intent = 'implementation_assistance'`,
@@ -414,7 +430,11 @@ async function explainFromCurrentState(requestId: string): Promise<OwnerAlertOut
 
   if (!current) return { ok: false, code: 'unknown_request' }
   if (current.owner_alert_state === 'sent') return { ok: true, code: 'already_sent' }
-  if (current.owner_alert_state === 'sending') return { ok: false, code: 'in_flight' }
+  if (
+    ownerAlertAttemptIsLive(current.owner_alert_state, current.owner_alert_last_attempt_at)
+  ) {
+    return { ok: false, code: 'in_flight' }
+  }
   if (current.owner_alert_attempts >= MAX_OWNER_ALERT_ATTEMPTS) {
     return { ok: false, code: 'attempts_exhausted' }
   }
@@ -423,8 +443,12 @@ async function explainFromCurrentState(requestId: string): Promise<OwnerAlertOut
   // is truer than saying something is in flight when nothing is.
   if (current.owner_alert_state === 'failed') return { ok: false, code: 'provider_failed' }
 
-  // Claimable state, refused write: another caller took it between the UPDATE
-  // and this read. Standing down is correct — that caller is sending.
+  // A claimable row that refused the write: 'pending', or a 'sending' row whose
+  // lease expired with attempts still left. Both are rows a claim COULD have
+  // taken, so the only way the write was refused is that another caller took it
+  // between the UPDATE and this read. Standing down is correct — that caller is
+  // sending, and this is the one state where the row genuinely is busy despite
+  // not looking it yet.
   return { ok: false, code: 'in_flight' }
 }
 

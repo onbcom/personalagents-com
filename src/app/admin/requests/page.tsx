@@ -22,7 +22,7 @@ import { redirect } from 'next/navigation'
 import { currentOperator } from '@/lib/session'
 import { listImplementationRequests } from '@/lib/consultations/requests'
 import { ownerAlertEmail } from '@/lib/env'
-import { ALERT_LABEL, needsAttention, reportQueueReadFailure } from './labels'
+import { alertLabel, needsAttention, reportQueueReadFailure } from './labels'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { robots: { index: false, follow: false } }
@@ -39,7 +39,9 @@ export default async function AdminRequestsPage() {
     readError = reportQueueReadFailure(error)
   }
 
-  const unannounced = requests.filter((request) => needsAttention(request.ownerAlertState))
+  // The row, not the state string: a 'sending' row whose lease expired announced
+  // nothing, and counting it as busy is how a waiting visitor goes unseen.
+  const unannounced = requests.filter((request) => needsAttention(request))
   const alertAddress = ownerAlertEmail()
 
   return (
@@ -98,11 +100,9 @@ export default async function AdminRequestsPage() {
                     Status: {request.status}
                     {' · '}
                     <span
-                      className={
-                        needsAttention(request.ownerAlertState) ? 'text-red-800' : undefined
-                      }
+                      className={needsAttention(request) ? 'text-red-800' : undefined}
                     >
-                      {ALERT_LABEL[request.ownerAlertState] ?? request.ownerAlertState}
+                      {alertLabel(request)}
                     </span>
                     {request.ownerAlertAttempts > 0
                       ? ` · ${request.ownerAlertAttempts} attempt(s)`

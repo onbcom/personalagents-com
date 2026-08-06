@@ -47,9 +47,16 @@ import {
   notifyOwnerOfAssistanceRequest,
   ownerAlertAttemptIsLive,
   type OwnerAlertOutcome,
+  type OwnerAlertState,
 } from '../../src/lib/consultations/requests'
 import { ownerAlertEmail } from '../../src/lib/env'
-import { reportQueueReadFailure } from '../../src/app/admin/requests/labels'
+import {
+  alertLabel,
+  alertNotice,
+  needsAttention,
+  reportQueueReadFailure,
+  type AlertStatus,
+} from '../../src/app/admin/requests/labels'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
 const MIGRATION = readFileSync(path.join(REPO_ROOT, 'migrations/0015_owner_alerts.sql'), 'utf8')
@@ -63,6 +70,12 @@ const UNKNOWN_ID = '44444444-4444-4444-8444-444444444444'
 
 beforeEach(() => {
   vi.resetAllMocks()
+  // Only Date, and only so the lease window means the same thing in the module
+  // as it does in the fake table below. A test whose 'live lease' becomes an
+  // expired one because the wall clock moved past the fixture is not a test of
+  // anything; timers and promises are left real so nothing else changes.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
   process.env.OWNER_ALERT_EMAIL = 'Alerts@PersonalAgents.com'
   process.env.NEXT_PUBLIC_SITE_URL = 'https://personalagents.com'
   sendEmailMock.mockResolvedValue({
@@ -75,6 +88,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   delete process.env.OWNER_ALERT_EMAIL
   delete process.env.NEXT_PUBLIC_SITE_URL
   vi.resetAllMocks()
@@ -754,6 +768,80 @@ describe('notifyOwnerOfAssistanceRequest — claiming', () => {
     expect(seed.row().owner_alert_attempts).toBe(2)
   })
 
+  /**
+   * The row nothing can rescue, told the truth about.
+   *
+   * This is the intersection the lease and the bound make between them, and the
+   * only combination where a request is permanently stuck: an invocation killed
+   * between the claim and the send leaves 'sending', the lease expires, and at
+   * the bound `CLAIMABLE_ROW` will never hand the row out again. Answering
+   * 'sending' from the state column put an `in_flight` in front of that forever
+   * — "reload in a moment to see how it ended" about an attempt that ended long
+   * ago, while the detail screen for the same row said every attempt had been
+   * used. Nothing sweeps this table, so the only thing that could have saved the
+   * visitor was an operator being told the truth about the row.
+   */
+  it('does not call a dead attempt in flight once the lease and the attempts are both gone', async () => {
+    const seed = seedTable(
+      assistanceRow({
+        owner_alert_state: 'sending',
+        owner_alert_attempts: MAX_OWNER_ALERT_ATTEMPTS,
+        owner_alert_last_attempt_at: EXPIRED_LEASE,
+      }),
+    )
+
+    const outcome = await notifyOwnerOfAssistanceRequest(REQUEST_ID)
+
+    expect(outcome).toEqual({ ok: false, code: 'attempts_exhausted' })
+    expect(sendEmailMock).not.toHaveBeenCalled()
+    expect(seed.writes).toEqual([])
+  })
+
+  it('says the same thing on every retry of that row, rather than promising an outcome', async () => {
+    const seed = seedTable(
+      assistanceRow({
+        owner_alert_state: 'sending',
+        owner_alert_attempts: MAX_OWNER_ALERT_ATTEMPTS,
+        owner_alert_last_attempt_at: EXPIRED_LEASE,
+      }),
+    )
+
+    const outcomes = [
+      await notifyOwnerOfAssistanceRequest(REQUEST_ID),
+      await notifyOwnerOfAssistanceRequest(REQUEST_ID),
+      await notifyOwnerOfAssistanceRequest(REQUEST_ID),
+    ]
+
+    // Not "eventually settles" — it never moves. The operator has to be told to
+    // contact the visitor themselves, and told that on the first click.
+    expect(outcomes).toEqual([
+      { ok: false, code: 'attempts_exhausted' },
+      { ok: false, code: 'attempts_exhausted' },
+      { ok: false, code: 'attempts_exhausted' },
+    ])
+    expect(sendEmailMock).not.toHaveBeenCalled()
+    expect(seed.writes).toEqual([])
+  })
+
+  it('still stands down for an attempt at the bound that genuinely holds its lease', async () => {
+    const seed = seedTable(
+      assistanceRow({
+        owner_alert_state: 'sending',
+        owner_alert_attempts: MAX_OWNER_ALERT_ATTEMPTS,
+        owner_alert_last_attempt_at: LIVE_LEASE,
+      }),
+    )
+
+    const outcome = await notifyOwnerOfAssistanceRequest(REQUEST_ID)
+
+    // Answering the bound before liveness would be the same defect mirrored:
+    // telling an operator nothing will be retried while the fifth attempt is
+    // still out, and inviting them to give up on a send that may yet land.
+    expect(outcome).toEqual({ ok: false, code: 'in_flight' })
+    expect(sendEmailMock).not.toHaveBeenCalled()
+    expect(seed.writes).toEqual([])
+  })
+
   it('stops retrying at a bound rather than mailing the owner forever', async () => {
     seedTable(
       assistanceRow({
@@ -1070,6 +1158,256 @@ describe('ownerAlertAttemptIsLive', () => {
   it('is false for every state that is not an attempt in progress', () => {
     for (const state of ['not_requested', 'pending', 'sent', 'failed', 'not_configured'] as const) {
       expect(ownerAlertAttemptIsLive(state, LIVE_LEASE, NOW)).toBe(false)
+    }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// What the operator surfaces say about a row — and whether they agree
+// ---------------------------------------------------------------------------
+
+/** The three fields every operator answer is derived from. */
+function alertStatusOf(row: Row): AlertStatus {
+  return {
+    ownerAlertState: row.owner_alert_state as OwnerAlertState,
+    ownerAlertAttempts: row.owner_alert_attempts as number,
+    ownerAlertLastAttemptAt: row.owner_alert_last_attempt_at as Date | null,
+  }
+}
+
+/**
+ * `needsAttention` is the predicate that decides whether a waiting visitor is
+ * seen by a human at all.
+ *
+ * There is no sweeper for this table: `notifyOwnerOfAssistanceRequest` is called
+ * at submission and by an operator's click, and the only thing that prompts the
+ * click is this queue's red flag and its "N with nobody notified" count. Both
+ * are this function. A state missing from it is not a cosmetic omission, it is a
+ * person nobody is ever told about — which is why the list is asserted here
+ * rather than left to review.
+ */
+describe('needsAttention', () => {
+  it('flags every state where somebody is waiting and no human was told', () => {
+    for (const state of ['pending', 'failed', 'not_configured'] as const) {
+      expect(
+        needsAttention({
+          ownerAlertState: state,
+          ownerAlertAttempts: 1,
+          ownerAlertLastAttemptAt: null,
+        }),
+      ).toBe(true)
+    }
+  })
+
+  it('flags a claim that outlived its lease, which announced nothing and is doing nothing', () => {
+    const stalled = {
+      ownerAlertState: 'sending' as const,
+      ownerAlertAttempts: 2,
+      ownerAlertLastAttemptAt: EXPIRED_LEASE,
+    }
+    expect(needsAttention(stalled, NOW)).toBe(true)
+    // And at the bound, where it is not merely unseen but unrecoverable.
+    expect(needsAttention({ ...stalled, ownerAlertAttempts: MAX_OWNER_ALERT_ATTEMPTS }, NOW)).toBe(
+      true,
+    )
+  })
+
+  it('flags a claim that left no timestamp behind, matching the SQL IS NULL branch', () => {
+    expect(
+      needsAttention(
+        { ownerAlertState: 'sending', ownerAlertAttempts: 1, ownerAlertLastAttemptAt: null },
+        NOW,
+      ),
+    ).toBe(true)
+  })
+
+  it('does not flag an attempt that is genuinely running, or a request already announced', () => {
+    expect(
+      needsAttention(
+        { ownerAlertState: 'sending', ownerAlertAttempts: 2, ownerAlertLastAttemptAt: LIVE_LEASE },
+        NOW,
+      ),
+    ).toBe(false)
+    expect(
+      needsAttention({
+        ownerAlertState: 'sent',
+        ownerAlertAttempts: 1,
+        ownerAlertLastAttemptAt: EXPIRED_LEASE,
+      }),
+    ).toBe(false)
+  })
+})
+
+describe('alertLabel', () => {
+  it('says "sending" only while something is actually being sent', () => {
+    expect(
+      alertLabel(
+        { ownerAlertState: 'sending', ownerAlertAttempts: 2, ownerAlertLastAttemptAt: LIVE_LEASE },
+        NOW,
+      ),
+    ).toBe('Sending now')
+  })
+
+  it('does not describe a dead claim as an alert in progress', () => {
+    for (const attempts of [2, MAX_OWNER_ALERT_ATTEMPTS]) {
+      const label = alertLabel(
+        {
+          ownerAlertState: 'sending',
+          ownerAlertAttempts: attempts,
+          ownerAlertLastAttemptAt: EXPIRED_LEASE,
+        },
+        NOW,
+      )
+      // The queue is one line per request, so this string is the entire account
+      // an operator gets of whether anybody knows this person is waiting.
+      expect(label).not.toBe('Sending now')
+      expect(label).toContain('nobody was told')
+    }
+  })
+
+  it('states the fact an operator needs for every other state', () => {
+    const label = (state: OwnerAlertState) =>
+      alertLabel({ ownerAlertState: state, ownerAlertAttempts: 1, ownerAlertLastAttemptAt: null })
+
+    expect(label('sent')).toBe('Owner alerted')
+    expect(label('pending')).toBe('Not yet announced')
+    expect(label('failed')).toContain('nobody was told')
+    expect(label('not_configured')).toContain('nobody was told')
+  })
+})
+
+/**
+ * One row, three surfaces, one story.
+ *
+ * The queue's flag, the detail screen's notice, and the code the retry action
+ * returns are each derived from the same row independently, and when they
+ * disagreed they disagreed about exactly this: an expired 'sending' row at the
+ * attempt bound, which the page called exhausted, the action called in flight,
+ * and the queue called "Sending now" and did not count as waiting. Deriving them
+ * separately is reasonable; leaving nothing that pins them together is not.
+ *
+ * `owner_alert_state = 'not_requested'` is absent on purpose: it belongs to the
+ * voice-consultation rows sharing this table, which `listImplementationRequests`
+ * filters out and this surface never renders.
+ */
+const SURFACE_CASES: Array<{
+  name: string
+  row: Row
+  notice: ReturnType<typeof alertNotice>
+  flagged: boolean
+  code: OwnerAlertOutcome['code']
+}> = [
+  {
+    name: 'a request a human has been told about',
+    row: { owner_alert_state: 'sent', owner_alert_attempts: 1 },
+    notice: 'announced',
+    flagged: false,
+    code: 'already_sent',
+  },
+  {
+    name: 'an attempt genuinely in flight',
+    row: {
+      owner_alert_state: 'sending',
+      owner_alert_attempts: 2,
+      owner_alert_last_attempt_at: LIVE_LEASE,
+    },
+    notice: 'in_flight',
+    flagged: false,
+    code: 'in_flight',
+  },
+  {
+    name: 'a claim killed mid-send, with attempts still left',
+    row: {
+      owner_alert_state: 'sending',
+      owner_alert_attempts: 2,
+      owner_alert_last_attempt_at: EXPIRED_LEASE,
+    },
+    // Recoverable, and now actually surfaced — previously it was claimable in
+    // principle and invisible in practice, so no operator ever clicked.
+    notice: 'retry',
+    flagged: true,
+    code: 'sent',
+  },
+  {
+    name: 'a claim killed mid-send at the attempt bound',
+    row: {
+      owner_alert_state: 'sending',
+      owner_alert_attempts: MAX_OWNER_ALERT_ATTEMPTS,
+      owner_alert_last_attempt_at: EXPIRED_LEASE,
+    },
+    notice: 'exhausted',
+    flagged: true,
+    code: 'attempts_exhausted',
+  },
+  {
+    name: 'a request nobody has announced yet',
+    row: { owner_alert_state: 'pending', owner_alert_attempts: 0 },
+    notice: 'retry',
+    flagged: true,
+    code: 'sent',
+  },
+  {
+    name: 'a request the provider refused, with attempts left',
+    row: { owner_alert_state: 'failed', owner_alert_attempts: 2 },
+    notice: 'retry',
+    flagged: true,
+    code: 'sent',
+  },
+  {
+    name: 'a request the provider refused for the last time',
+    row: { owner_alert_state: 'failed', owner_alert_attempts: MAX_OWNER_ALERT_ATTEMPTS },
+    notice: 'exhausted',
+    flagged: true,
+    code: 'attempts_exhausted',
+  },
+  {
+    name: 'a request with nowhere to send',
+    row: { owner_alert_state: 'not_configured', owner_alert_attempts: 1 },
+    notice: 'retry',
+    flagged: true,
+    code: 'sent',
+  },
+]
+
+describe('the queue, the detail screen and the retry action about one row', () => {
+  for (const testCase of SURFACE_CASES) {
+    it(`tell the same story about ${testCase.name}`, async () => {
+      const seeded = assistanceRow(testCase.row)
+      const status = alertStatusOf(seeded)
+
+      expect(alertNotice(status, NOW)).toBe(testCase.notice)
+      expect(needsAttention(status, NOW)).toBe(testCase.flagged)
+
+      seedTable(seeded)
+      const outcome = await notifyOwnerOfAssistanceRequest(REQUEST_ID)
+      expect(outcome.code).toBe(testCase.code)
+    })
+  }
+
+  it('offers a retry exactly where a retry would do something, and flags exactly where nobody was told', () => {
+    for (const testCase of SURFACE_CASES) {
+      const status = alertStatusOf(assistanceRow(testCase.row))
+      const notice = alertNotice(status, NOW)
+
+      // The detail screen renders the retry form only for 'retry'. A row it
+      // flags red and then refuses to act on, or one it offers a button for
+      // while saying nobody needs to look, is the contradiction this pins.
+      expect({ case: testCase.name, flagged: needsAttention(status, NOW) }).toEqual({
+        case: testCase.name,
+        flagged: notice === 'retry' || notice === 'exhausted',
+      })
+    }
+  })
+
+  it('never labels a row "Sending now" while telling the operator it will not be retried', () => {
+    for (const testCase of SURFACE_CASES) {
+      const status = alertStatusOf(assistanceRow(testCase.row))
+      if (alertLabel(status, NOW) === 'Sending now') {
+        expect({ case: testCase.name, notice: alertNotice(status, NOW) }).toEqual({
+          case: testCase.name,
+          notice: 'in_flight',
+        })
+      }
     }
   })
 })

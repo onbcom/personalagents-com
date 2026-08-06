@@ -16,14 +16,10 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { currentOperator } from '@/lib/session'
-import {
-  MAX_OWNER_ALERT_ATTEMPTS,
-  getImplementationRequest,
-  ownerAlertAttemptIsLive,
-} from '@/lib/consultations/requests'
+import { MAX_OWNER_ALERT_ATTEMPTS, getImplementationRequest } from '@/lib/consultations/requests'
 import { ActionForm } from '../../_components/action-form'
 import { retryOwnerAlertAction } from '../actions'
-import { ALERT_LABEL, needsAttention } from '../labels'
+import { alertLabel, alertNotice, needsAttention } from '../labels'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { robots: { index: false, follow: false } }
@@ -50,18 +46,11 @@ export default async function AdminRequestPage({
 
   const attemptsLeft = Math.max(MAX_OWNER_ALERT_ATTEMPTS - request.ownerAlertAttempts, 0)
 
-  // What this screen offers has to agree with what the service will actually
-  // do. A retry button on an announced request invites an action whose best
-  // possible outcome is "it was already sent", and a button is not a neutral
-  // thing to offer: it is this page telling an operator that retrying is the
-  // reasonable next move. For a row a human has already been told about, and
-  // for one whose attempt is running right now, it is not.
-  const announced = request.ownerAlertState === 'sent'
-  const attemptInFlight = ownerAlertAttemptIsLive(
-    request.ownerAlertState,
-    request.ownerAlertLastAttemptAt,
-  )
-  const exhausted = attemptsLeft === 0 && !announced
+  // What this screen offers has to agree with what the service will actually do,
+  // so the decision is made by the shared predicate rather than re-derived here.
+  // Re-deriving it is how this page came to say "every alert attempt has been
+  // used" about a row the retry action was simultaneously calling in flight.
+  const notice = alertNotice(request)
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-12">
@@ -122,10 +111,8 @@ export default async function AdminRequestPage({
         <ul className="mt-4 space-y-2">
           <li className="text-sm">
             <span className="font-medium">Alert:</span>{' '}
-            <span
-              className={needsAttention(request.ownerAlertState) ? 'text-red-800' : 'text-space-700'}
-            >
-              {ALERT_LABEL[request.ownerAlertState] ?? request.ownerAlertState}
+            <span className={needsAttention(request) ? 'text-red-800' : 'text-space-700'}>
+              {alertLabel(request)}
             </span>
           </li>
           <Field
@@ -141,17 +128,17 @@ export default async function AdminRequestPage({
           ) : null}
         </ul>
 
-        {announced ? (
+        {notice === 'announced' ? (
           <p className="mt-6 rounded-card bg-space-50 p-4 text-sm text-space-700">
             A human has been told about this request, so there is nothing left to announce and no
             retry is offered. Reply to the address above directly.
           </p>
-        ) : attemptInFlight ? (
+        ) : notice === 'in_flight' ? (
           <p className="mt-6 rounded-card bg-space-50 p-4 text-sm text-space-700">
             An attempt is in flight right now. Reload in a moment to see how it ended — retrying
             while it is running would only stand down rather than send a second copy.
           </p>
-        ) : exhausted ? (
+        ) : notice === 'exhausted' ? (
           <p className="mt-6 rounded-card bg-amber-50 p-4 text-sm text-amber-800">
             Every alert attempt for this request has been used, so it will not be retried. The
             request itself is intact — reply to the address above directly.

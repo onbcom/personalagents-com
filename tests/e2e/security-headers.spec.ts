@@ -13,6 +13,11 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { buildContentSecurityPolicy, securityHeaders } from '../../next.config'
+import {
+  NETLIFY_PLATFORM_HSTS,
+  expectedStrictTransportSecurity,
+  isNetlifyPlatformHost,
+} from '../support/netlify-platform'
 
 /**
  * The policy this BUILD baked, read out of the build.
@@ -59,6 +64,10 @@ const BUILT_POLICY = builtContentSecurityPolicy()
  */
 const PATHS = ['/', '/quiz/', '/directory/', '/admin/sign-in/', '/no-such-page-exists/']
 
+/** The application's own transport commitment, as next.config.ts states it. */
+const APPLICATION_HSTS =
+  securityHeaders({}).find((header) => header.key === 'Strict-Transport-Security')?.value ?? ''
+
 /** Records every resource the browser refuses, for the life of the page. */
 async function watchForViolations(page: Page): Promise<string[]> {
   const violations: string[] = []
@@ -98,6 +107,17 @@ test.describe('Content-Security-Policy', () => {
       // The other five are fixed literals, so recomputing them is a real
       // assertion. The policy is not, and is asserted against the build above.
       if (key === 'Content-Security-Policy') continue
+      // Strict-Transport-Security is the one header the application does not
+      // control on every host it can be served from — see the Transport
+      // security block below, and tests/support/netlify-platform.ts for why.
+      // Everywhere this application owns the hostname it is held to its own
+      // value, unchanged.
+      if (key === 'Strict-Transport-Security') {
+        expect(headers[key.toLowerCase()]).toBe(
+          expectedStrictTransportSecurity(response!.url(), value),
+        )
+        continue
+      }
       expect(headers[key.toLowerCase()]).toBe(value)
     }
     expect(headers['content-security-policy']).toBe(BUILT_POLICY)
@@ -137,5 +157,76 @@ test.describe('Content-Security-Policy', () => {
     await expect(page.getByRole('button', { name: /continue with google/i })).toBeVisible()
     await page.waitForLoadState('networkidle')
     expect(violations).toEqual([])
+  })
+})
+
+/**
+ * Transport security, which is host-sensitive in a way none of the other
+ * headers are.
+ *
+ * `Strict-Transport-Security` is the one header in `securityHeaders()` whose
+ * delivered value depends on who owns the hostname. On a `*.netlify.app` host —
+ * every deploy preview, and this suite's only remote target — Netlify's edge
+ * answers its own one-year value regardless of what next.config.ts sends or
+ * netlify.toml declares. Deploy 6a742298d75a5c80dabebe57 established that with
+ * the two-year declaration already in place; tests/support/netlify-platform.ts
+ * records the finding and the reasoning.
+ *
+ * The exemption below is therefore narrow on purpose. It is scoped to the host
+ * class where the constraint was observed, it accepts one exact string rather
+ * than a shape, and it never applies to a local run or a custom domain — the
+ * places where receiving that value would mean the application really had
+ * shipped a weaker header.
+ */
+test.describe('Transport security', () => {
+  test('carries the value its host allows, on every response class', async ({ page }) => {
+    // Per path, because the platform substitution was observed on prerendered
+    // routes, dynamic routes and 404s alike — and because a header that reaches
+    // only some routes is the failure this suite exists to catch.
+    for (const path of PATHS) {
+      const response = await page.goto(path)
+      expect(response).not.toBeNull()
+      expect({ path, hsts: response!.headers()['strict-transport-security'] }).toEqual({
+        path,
+        hsts: expectedStrictTransportSecurity(response!.url(), APPLICATION_HSTS),
+      })
+    }
+  })
+
+  test("is the application's own value wherever the application owns the host", async ({
+    page,
+  }) => {
+    const response = await page.goto('/')
+    test.skip(
+      isNetlifyPlatformHost(response!.url()),
+      'Netlify owns the certificate for *.netlify.app and states its own HSTS there',
+    )
+    expect(response!.headers()['strict-transport-security']).toBe(APPLICATION_HSTS)
+  })
+
+  test("is exactly Netlify's known platform value on a host Netlify owns", async ({ page }) => {
+    const response = await page.goto('/')
+    test.skip(!isNetlifyPlatformHost(response!.url()), 'Not a *.netlify.app host')
+    // One exact string, not a shape. This is an external constraint the project
+    // has accepted, not one it has stopped watching: if Netlify shortens the
+    // window, drops includeSubDomains, stops sending the header, or starts
+    // honouring the declaration in netlify.toml, this fails and the constraint
+    // gets re-established from evidence rather than carried on faith.
+    expect(response!.headers()['strict-transport-security']).toBe(NETLIFY_PLATFORM_HSTS)
+  })
+
+  test('is the only header the platform substitutes', async ({ page }) => {
+    // Bounds the exemption. The reason a single relaxed assertion is tolerable
+    // is that everything else in securityHeaders() arrives untouched on the same
+    // responses — if that stopped being true, treating one header as
+    // platform-owned would be masking a broader failure.
+    for (const path of PATHS) {
+      const response = await page.goto(path)
+      const headers = response!.headers()
+      for (const { key, value } of securityHeaders(process.env)) {
+        if (key === 'Strict-Transport-Security' || key === 'Content-Security-Policy') continue
+        expect({ path, key, value: headers[key.toLowerCase()] }).toEqual({ path, key, value })
+      }
+    }
   })
 })

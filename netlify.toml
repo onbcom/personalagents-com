@@ -12,15 +12,29 @@
 # Static assets bypass the server layer on Netlify's CDN, so the security
 # headers set in next.config.ts do not reach them. They are re-declared here.
 #
-# Strict-Transport-Security is here for a second, stronger reason: Netlify's
-# edge sets its own HSTS on the default `*.netlify.app` domain —
-# `max-age=31536000; includeSubDomains; preload` — and that platform value
-# replaces the one the Next runtime sends. Deploy preview
-# 6a741f59cb2dd45011baefd7 delivered exactly that: one year, not the two this
-# application states. Declaring the header here is Netlify's documented way to
-# override the platform default, so the edge now states the application's own
-# value instead of a shorter one. tests/unit/netlify-edge-headers.test.ts pins
-# these against securityHeaders() so the two can no longer drift.
+# Strict-Transport-Security is a special case, and the comment that stood here
+# was wrong about it. Netlify's edge sets its own HSTS on the default
+# `*.netlify.app` domain — `max-age=31536000; includeSubDomains; preload` — and
+# deploy preview 6a741f59cb2dd45011baefd7 delivered exactly that: one year, not
+# the two this application states. Re-declaring the header here was believed to
+# be Netlify's documented override for that default. It is not. Deploy
+# 6a742298d75a5c80dabebe57, built from a tree that already carried the
+# declaration below, answered the platform's one year again — on a prerendered
+# route, a dynamic route and a 404 alike — while the Content-Security-Policy
+# arrived exact and enforcing on all three in the same run. So this file is
+# being read; HSTS on a `*.netlify.app` hostname is simply not a tenant's to
+# set. Netlify terminates TLS for that shared domain, and a two-year
+# `includeSubDomains; preload` issued by one preview would be a commitment made
+# on behalf of every other site served from the same name.
+#
+# The declaration stays, because it was never addressed to the preview host. It
+# is what a custom domain serves — there this application owns the certificate
+# and nothing intercepts the header — and it is where the transport commitment
+# is stated for static assets, which bypass the Next runtime.
+# tests/unit/netlify-edge-headers.test.ts pins these against securityHeaders()
+# so the two can no longer drift, and tests/support/netlify-platform.ts records
+# the platform's value so a remote run can tell "Netlify overrode us on its own
+# host" apart from "we shipped a weaker header".
 #
 # Content-Security-Policy is deliberately NOT re-declared: it is derived at
 # build time in next.config.ts, a hand-copied second policy would drift from it,

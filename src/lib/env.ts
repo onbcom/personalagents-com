@@ -84,16 +84,38 @@ export function jobLeaseSeconds(): number {
 // Auth
 // ---------------------------------------------------------------------------
 
+/**
+ * Whether the Google OAuth provider is enabled for this deployment.
+ *
+ * Defaults to true (enabled) so an unset variable changes nothing about
+ * production: authConfig() still requires AUTH_GOOGLE_ID/AUTH_GOOGLE_SECRET and
+ * still throws MissingConfigError if they are absent, exactly as before this
+ * phase touched anything. Only an explicit 'false' switches to the
+ * OAuth-disabled mode a non-production preview environment needs (Phase 5 Rule
+ * E-2: block, never stub — no invented credential is ever issued, so the
+ * sign-in surface this deployment presents stays honest about what it can and
+ * cannot do).
+ */
+export function googleAuthEnabled(): boolean {
+  return process.env.AUTH_GOOGLE_ENABLED !== 'false'
+}
+
 export function authConfig(): {
   secret: string
-  googleId: string
-  googleSecret: string
+  google: { enabled: true; id: string; secret: string } | { enabled: false }
 } {
-  const env = require_(['AUTH_SECRET', 'AUTH_GOOGLE_ID', 'AUTH_GOOGLE_SECRET'])
+  const { AUTH_SECRET } = require_(['AUTH_SECRET'])
+  if (!googleAuthEnabled()) {
+    return { secret: AUTH_SECRET as string, google: { enabled: false } }
+  }
+  const env = require_(['AUTH_GOOGLE_ID', 'AUTH_GOOGLE_SECRET'])
   return {
-    secret: env.AUTH_SECRET as string,
-    googleId: env.AUTH_GOOGLE_ID as string,
-    googleSecret: env.AUTH_GOOGLE_SECRET as string,
+    secret: AUTH_SECRET as string,
+    google: {
+      enabled: true,
+      id: env.AUTH_GOOGLE_ID as string,
+      secret: env.AUTH_GOOGLE_SECRET as string,
+    },
   }
 }
 

@@ -162,20 +162,22 @@ export function authOptions(): NextAuthOptions {
     // in migrations/0001_identity.sql is ours to match exactly.
     adapter: PgAdapter(),
 
-    providers: [
-      GoogleProvider({
-        clientId: config.googleId,
-        clientSecret: config.googleSecret,
-        authorization: {
-          params: {
-            // Only identity. This application never acts on a user's Google
-            // account, so it asks for no scope that would let it.
-            scope: 'openid email profile',
-            prompt: 'select_account',
-          },
-        },
-      }),
-    ],
+    providers: config.google.enabled
+      ? [
+          GoogleProvider({
+            clientId: config.google.id,
+            clientSecret: config.google.secret,
+            authorization: {
+              params: {
+                // Only identity. This application never acts on a user's Google
+                // account, so it asks for no scope that would let it.
+                scope: 'openid email profile',
+                prompt: 'select_account',
+              },
+            },
+          }),
+        ]
+      : [],
 
     session: {
       strategy: 'database',

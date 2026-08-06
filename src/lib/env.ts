@@ -113,6 +113,39 @@ export function bootstrapAllowedEmails(): string[] {
 }
 
 // ---------------------------------------------------------------------------
+// Owner alerts
+// ---------------------------------------------------------------------------
+
+const OwnerAlertAddress = z.string().trim().min(3).max(320).email()
+
+/**
+ * Where an implementation-assistance request is announced to a human.
+ *
+ * Returns null rather than throwing, and null rather than the raw value, for two
+ * different reasons.
+ *
+ * Null-not-throw: a deployment with no owner address is a misconfiguration, not
+ * a crash. The visitor's request is already committed by the time anything tries
+ * to alert on it, and a throw here would turn "nobody was told" into "the
+ * submission failed" — which would be a false statement about a request that is
+ * sitting in the database. The caller records `not_configured` against the row
+ * instead, so the gap is visible in the operator queue rather than invisible in
+ * a log.
+ *
+ * Null-not-garbage: a value that is not an address cannot be mailed, and
+ * handing it to the provider would produce a rejected send that reads, in the
+ * request's own state, as a delivery failure. An unparseable address is a
+ * configuration fact and is reported as one.
+ *
+ * Lower-cased so the same mailbox configured two ways is one mailbox — the
+ * dedupe key and the `email_sends` log both key off what this returns.
+ */
+export function ownerAlertEmail(): string | null {
+  const parsed = OwnerAlertAddress.safeParse(process.env.OWNER_ALERT_EMAIL)
+  return parsed.success ? parsed.data.toLowerCase() : null
+}
+
+// ---------------------------------------------------------------------------
 // Abuse controls
 // ---------------------------------------------------------------------------
 

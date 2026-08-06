@@ -24,6 +24,7 @@
  */
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import { notifyOwnerOfAssistanceRequest } from '../consultations/requests'
 import { sql, sqlOne } from '../db'
 import { sendEmail } from '../email/emailit'
 import { checkRateLimit, subscribe } from '../email/subscriptions'
@@ -322,10 +323,22 @@ export async function requestImplementationAssistance(
 
   const email = input.email.toLowerCase()
 
+  // `owner_alert_state = 'pending'` is written by the INSERT, not by the alert
+  // that follows it. The row must record that an alert is OWED from the moment
+  // it exists: if this request dies before `notifyOwnerOfAssistanceRequest`
+  // runs — a killed invocation, a deploy mid-request — 'pending' is what the
+  // operator queue reads to know somebody is waiting. The default is
+  // 'not_requested' precisely so that only rows created here claim the debt.
+  //
+  // The conflict branch still touches only `updated_at`. A repeat submission
+  // must not reset an alert that has already been sent (or exhausted its
+  // attempts) back to owed, which would mail the owner about the same request
+  // a second time.
   const request = await sqlOne<{ id: string; status: string }>(
     `INSERT INTO consultation_requests
-       (session_id, email, channel, intent, notes, contact_consent_version, contact_consent_at)
-     VALUES ($1, $2, 'email', $3, $4, $5, $6)
+       (session_id, email, channel, intent, notes, contact_consent_version, contact_consent_at,
+        owner_alert_state)
+     VALUES ($1, $2, 'email', $3, $4, $5, $6, 'pending')
      ON CONFLICT (session_id, lower(email))
        WHERE intent = 'implementation_assistance' AND session_id IS NOT NULL
        DO UPDATE SET updated_at = now()
@@ -355,6 +368,29 @@ export async function requestImplementationAssistance(
     template: 'implementation_assistance_ack',
     dedupeKey: `implementation_assistance_ack:${request.id}`,
   })
+
+  // Telling the owner is a separate message to a separate person, deliberately
+  // sent after the visitor's acknowledgement rather than instead of it: the
+  // visitor is owed confirmation that their request landed whether or not the
+  // owner's alert gets through.
+  //
+  // Awaited, not fired and forgotten. A promise left running when a serverless
+  // invocation returns is a promise that gets killed, which is exactly how a
+  // request ends up committed and unannounced — the defect this alert exists to
+  // remove. It never throws, and its outcome is recorded on the request row.
+  //
+  // Its outcome deliberately does NOT change what the visitor is told. Their
+  // request IS received — it is committed, and the operator queue shows it as
+  // owed an alert regardless — so reporting a failure here would be a false
+  // statement about their submission, and would invite them to submit again and
+  // create a second record of the same request.
+  const alert = await notifyOwnerOfAssistanceRequest(request.id)
+  if (!alert.ok) {
+    console.error('[assistance] owner was not alerted', {
+      requestId: request.id,
+      code: alert.code,
+    })
+  }
 
   return { ok: true, code: 'received' }
 }

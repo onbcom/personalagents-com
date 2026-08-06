@@ -73,6 +73,9 @@ export default async function AdminPage() {
           <Link href="/admin/conflicts/" className="text-sm underline">
             Conflicts awaiting a decision
           </Link>
+          <Link href="/admin/requests/" className="text-sm underline">
+            Implementation requests
+          </Link>
           <Link href="/admin/voice/" className="text-sm underline">
             Persia knowledge releases
           </Link>

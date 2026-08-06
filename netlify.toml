@@ -2,11 +2,25 @@
   command = "pnpm build"
   publish = ".next"
 
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
 [build.environment]
   NODE_VERSION = "22"
   PNPM_VERSION = "11.20.0"
-  # Netlify's Next.js runtime is auto-installed; no plugin dependency is
-  # declared in package.json.
+  # The Next.js Runtime plugin above is what actually turns this build into a
+  # server-rendered deploy: without an explicit [[plugins]] declaration,
+  # Netlify serves the raw `.next` build output as static files, unrewritten,
+  # which is exactly the 404-on-every-route bug this declaration fixes. A
+  # site linked through the UI's own framework auto-detection gets this
+  # plugin registered on the site record instead (`site.plugins`); a site
+  # linked via the REST API, as personalagents-v2-staging was in 05-02, does
+  # not get that auto-detection and needs the plugin declared here. No
+  # corresponding `@netlify/plugin-nextjs` devDependency is needed in
+  # package.json — Netlify's build system resolves and installs plugins
+  # named under [[plugins]] itself at build time; pnpm build (this file's
+  # `command`) never invokes the plugin directly, so nothing about local
+  # `pnpm build`/`pnpm verify` changes.
   NPM_FLAGS = "--version"
 
 # Static assets bypass the server layer on Netlify's CDN, so the security

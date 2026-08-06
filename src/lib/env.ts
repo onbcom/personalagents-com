@@ -279,8 +279,41 @@ export function finalizeStaleSeconds(): number {
  * prove a key exists, not that the bucket is configured — which is the exact
  * failure this project's capability rule exists to refuse.
  */
+export type DirectUploadReadiness =
+  | { ready: true; origin: string }
+  | { ready: false; reason: 'not_enabled' | 'rebuild_required' }
+
+/**
+ * Whether a signed upload URL may be minted, and if not, which fact is missing.
+ *
+ * Two conditions, and the second is the one an earlier version of this file did
+ * not have. `R2_DIRECT_UPLOAD_READY` is read per request; the
+ * Content-Security-Policy that decides whether the browser is allowed to send
+ * the `PUT` at all is assembled in next.config.ts and BAKED INTO THE BUILD. An
+ * independent review ran the built app with the flag flipped on in the server
+ * environment and watched the delivered header stay at `connect-src 'self'` —
+ * so the server would mint a valid credential for a request the browser it just
+ * served would refuse, surfacing as a bare "Failed to fetch" that the uploader
+ * attributes to bucket CORS. Wrong place to look, and nothing in the code said so.
+ *
+ * `CSP_DIRECT_UPLOAD_ORIGIN` is what fixes that: next.config.ts derives the
+ * storage origin ONCE, puts it in the header, and puts the same value into the
+ * build's environment (`env` in next.config.ts, which Next inlines at build
+ * time). This function reads only that marker — it does not re-derive the
+ * origin, because a second derivation would be a second thing that can disagree.
+ * An empty marker means the build granted nothing, whatever the process says.
+ */
+export function directUploadReadiness(): DirectUploadReadiness {
+  if (process.env.R2_DIRECT_UPLOAD_READY !== 'true') {
+    return { ready: false, reason: 'not_enabled' }
+  }
+  const origin = process.env.CSP_DIRECT_UPLOAD_ORIGIN
+  if (!origin) return { ready: false, reason: 'rebuild_required' }
+  return { ready: true, origin }
+}
+
 export function directUploadReady(): boolean {
-  return process.env.R2_DIRECT_UPLOAD_READY === 'true'
+  return directUploadReadiness().ready
 }
 
 /**

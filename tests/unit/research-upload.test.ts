@@ -82,6 +82,8 @@ import {
   uploadReservationTtlSeconds,
 } from '../../src/lib/env'
 import {
+  DIRECT_UPLOAD_REBUILD_REQUIRED_MESSAGE,
+  DIRECT_UPLOAD_UNAVAILABLE_MESSAGE,
   finalizeReportUpload,
   reserveReportUpload,
   sweepUploadReservations,
@@ -97,6 +99,16 @@ const RUN_ID = '22222222-2222-4222-8222-222222222222'
 const ACTOR_ID = '33333333-3333-4333-8333-333333333333'
 const ACTOR_EMAIL = 'mike@onlinebusiness.com'
 const RESERVATION_ID = '44444444-4444-4444-8444-444444444444'
+
+/**
+ * The origin every presign mock in this file signs against.
+ *
+ * It doubles as the origin the build is pretended to have granted, because
+ * those two being the same value is the property `reserveReportUpload` now
+ * enforces: a signed URL pointing anywhere the built policy does not name is a
+ * URL the browser will refuse.
+ */
+const SIGNED_ORIGIN = 'https://storage.example'
 
 const REPORT_TEXT = 'The Pro plan costs 20 USD per month.'
 const BYTES = Buffer.from(REPORT_TEXT, 'utf8')
@@ -215,8 +227,12 @@ function primeReserveTransaction(
 
 beforeEach(() => {
   // The feature is fail-closed by default; every reserve test below is testing
-  // what happens once the owner has asserted the bucket is provisioned.
+  // what happens once the owner has asserted the bucket is provisioned AND the
+  // build granted the browser an origin to send the PUT to. Both are required:
+  // the second is what the delivered Content-Security-Policy actually says, it
+  // is baked when the site is built, and the runtime flag alone means nothing.
   process.env.R2_DIRECT_UPLOAD_READY = 'true'
+  process.env.CSP_DIRECT_UPLOAD_ORIGIN = SIGNED_ORIGIN
   primeReserveTransaction()
   sqlMock.mockReset()
   sqlOneMock.mockReset()
@@ -675,6 +691,72 @@ describe('reserveReportUpload, bounded', () => {
     process.env.R2_DIRECT_UPLOAD_READY = '1'
     await expect(reserveReportUpload(baseReserveInput())).rejects.toMatchObject({
       code: 'not_ready',
+    })
+  })
+
+  it('refuses when the runtime flag is on but the build granted no storage origin', async () => {
+    // The reproduced skew: an operator flips R2_DIRECT_UPLOAD_READY in the
+    // hosting UI without triggering a rebuild. The delivered CSP still says
+    // `connect-src 'self'`, so a signed URL would be minted and then refused by
+    // the browser that was just served. Nothing may be signed.
+    delete process.env.CSP_DIRECT_UPLOAD_ORIGIN
+
+    await expect(reserveReportUpload(baseReserveInput())).rejects.toMatchObject({
+      code: 'rebuild_required',
+    })
+    expect(sqlOneMock).not.toHaveBeenCalled()
+    expect(clientQueryMock).not.toHaveBeenCalled()
+    expect(presignUploadMock).not.toHaveBeenCalled()
+  })
+
+  it('names the rebuild as the operator action instead of misdiagnosing the bucket', async () => {
+    delete process.env.CSP_DIRECT_UPLOAD_ORIGIN
+
+    const failure = await reserveReportUpload(baseReserveInput()).catch((error) => error)
+
+    // The whole cost of this bug was the misdirection: the browser-side symptom
+    // is "Failed to fetch", which the uploader points at bucket CORS. The
+    // message an operator actually receives must name the build.
+    expect(failure.message).toMatch(/rebuild/i)
+    expect(failure.message).toMatch(/Content-Security-Policy/)
+    expect(failure.message).not.toBe(DIRECT_UPLOAD_UNAVAILABLE_MESSAGE)
+    expect(failure.message).toBe(DIRECT_UPLOAD_REBUILD_REQUIRED_MESSAGE)
+  })
+
+  it('refuses a signed URL whose origin the built policy does not name', async () => {
+    // The other half of the skew: the flag and the marker agree, but R2_ENDPOINT
+    // or the bucket changed since the build, so the URL points somewhere the
+    // policy never granted. The reservation is closed out rather than left
+    // pending, and no URL is returned.
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
+    presignUploadMock.mockResolvedValueOnce({
+      url: 'https://a-different-bucket.example.com/signed',
+      expiresAt: new Date(Date.now() + 900_000),
+      requiredHeaders: {},
+    })
+
+    const failure = await reserveReportUpload(baseReserveInput()).catch((error) => error)
+
+    expect(failure).toBeInstanceOf(UploadError)
+    expect(failure).toMatchObject({ code: 'rebuild_required' })
+    expect(failure).not.toHaveProperty('url')
+    expect(sqlMock).toHaveBeenCalledWith(
+      expect.stringMatching(/SET state = 'failed'/),
+      expect.arrayContaining([RESERVATION_ID]),
+    )
+  })
+
+  it('signs normally when the signed origin is the one the build granted', async () => {
+    // The mutation guard on the check above: it must not reject the happy path.
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
+    presignUploadMock.mockResolvedValueOnce({
+      url: `${SIGNED_ORIGIN}/uploads/2026/08/staged.md?X-Amz-Signature=abc`,
+      expiresAt: new Date(Date.now() + 900_000),
+      requiredHeaders: {},
+    })
+
+    await expect(reserveReportUpload(baseReserveInput())).resolves.toMatchObject({
+      reservationId: RESERVATION_ID,
     })
   })
 

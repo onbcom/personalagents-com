@@ -78,7 +78,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { sql, sqlOne, transaction } from '../db'
 import {
-  directUploadReady,
+  directUploadReadiness,
   finalizeGraceSeconds,
   finalizeStaleSeconds,
   maxActiveReservationsPerOperator,
@@ -104,6 +104,13 @@ export type UploadErrorCode =
   | 'storage_failed'
   /** The bucket's CORS policy and `uploads/` lifecycle rule have not been provisioned. */
   | 'not_ready'
+  /**
+   * The owner switched the feature on, but this BUILD did not grant the browser
+   * the storage origin — so a signed URL would be refused by the CSP the same
+   * build ships. Distinct from `not_ready` because the operator action is
+   * different: redeploy, not provision a bucket.
+   */
+  | 'rebuild_required'
   /** This operator already holds too many open reservations, or made too many recently. */
   | 'rate_limited'
   /** No reservation with that id. */
@@ -261,6 +268,28 @@ export const DIRECT_UPLOAD_UNAVAILABLE_MESSAGE =
   'refused by the browser or leave a staging object nothing can delete. Use the ' +
   'paste/attach form above for a report small enough for it.'
 
+/**
+ * The other way this feature is unavailable, and it needs its own sentence.
+ *
+ * `R2_DIRECT_UPLOAD_READY` is read per request; the Content-Security-Policy that
+ * has to name the bucket origin is baked when the site is built. Flip the flag
+ * in the hosting UI without a rebuild and the server will happily sign a URL the
+ * browser it just served is forbidden to call. The browser-side symptom of that
+ * is a bare "Failed to fetch", which direct-upload.tsx deliberately does not
+ * diagnose and which reads as a bucket CORS problem — so this message exists to
+ * say the true cause before a signed URL is ever handed out, and to name the
+ * one action that fixes it.
+ */
+export const DIRECT_UPLOAD_REBUILD_REQUIRED_MESSAGE =
+  'Direct-to-storage upload is switched on in this deployment, but the running ' +
+  'build did not grant it. The Content-Security-Policy is assembled when the site ' +
+  'is built, so the browser this build serves is only allowed to send the upload ' +
+  'to a storage origin that was present at build time — and this one has none. ' +
+  'Nothing was signed. Operator action: rebuild and redeploy the site with ' +
+  'R2_DIRECT_UPLOAD_READY, R2_ENDPOINT and RESEARCH_REPORT_BUCKET all set. This ' +
+  'is a stale build, not a bucket problem: changing the bucket CORS policy will ' +
+  'not fix it.'
+
 interface ReservationRow {
   id: string
   storage_key: string
@@ -342,8 +371,11 @@ export async function reserveReportUpload(input: ReserveUploadInput): Promise<Re
   // Before anything is parsed, because what this function hands out is a write
   // credential against the evidence bucket and the prerequisites for using one
   // safely are not in this repository. Fail-closed: unset means off.
-  if (!directUploadReady()) {
-    throw new UploadError('not_ready', DIRECT_UPLOAD_UNAVAILABLE_MESSAGE)
+  const readiness = directUploadReadiness()
+  if (!readiness.ready) {
+    throw readiness.reason === 'not_enabled'
+      ? new UploadError('not_ready', DIRECT_UPLOAD_UNAVAILABLE_MESSAGE)
+      : new UploadError('rebuild_required', DIRECT_UPLOAD_REBUILD_REQUIRED_MESSAGE)
   }
 
   const parsed = ReserveInputSchema.safeParse(input)
@@ -522,6 +554,26 @@ export async function reserveReportUpload(input: ReserveUploadInput): Promise<Re
         : 'The upload could not be prepared.',
       { cause: error },
     )
+  }
+
+  // The marker says the build granted an origin; this says the URL just signed
+  // is that origin. They are different claims — R2_ENDPOINT and the bucket are
+  // read at runtime by the storage adapter, so a build made against one account
+  // and a process pointed at another produce a URL the delivered policy does not
+  // name. Checked here rather than trusted, because the cost of being wrong is a
+  // credential the browser cannot use and an error that reads as a bucket fault.
+  let signedOrigin: string | null
+  try {
+    signedOrigin = new URL(signed.url).origin
+  } catch {
+    signedOrigin = null
+  }
+  if (signedOrigin !== readiness.origin) {
+    await settleFailure(
+      reservation.id,
+      'The signed upload origin is not the one this build granted the browser.',
+    )
+    throw new UploadError('rebuild_required', DIRECT_UPLOAD_REBUILD_REQUIRED_MESSAGE)
   }
 
   return {

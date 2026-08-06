@@ -12,6 +12,40 @@ type Env = Record<string, string | undefined>
 const R2_BUCKET_LABEL = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/
 
 /**
+ * The endpoint host, held to the same standard as the bucket label.
+ *
+ * `new URL()` is a parser, not a validator, and it is not nearly strict enough
+ * to be the only thing standing between an environment variable and a response
+ * header. It admits `;` and `,` inside a hostname, decodes `%3B` into a literal
+ * `;`, accepts a trailing dot, an empty label and a hyphen-terminated label,
+ * and quietly discards credentials and paths rather than refusing them. A `;`
+ * in the host opens a second directive; a `,` splits the header into a second
+ * policy. Neither can widen this policy — every fetch directive is already
+ * stated earlier, and CSP keeps the first occurrence — but both are ways an
+ * environment value gets to write header syntax, which is exactly what the
+ * bucket regex exists to prevent, so the endpoint is checked the same way.
+ *
+ * Anchored, lower-case, dotted, and made of nothing but `[a-z0-9-]`: no
+ * whitespace, no `;`, no `,`, no `%`, no `:`, no `/`, no CR/LF. Punycode
+ * (`xn--…`) and the real Cloudflare form (`<account>.r2.cloudflarestorage.com`)
+ * both satisfy it; a bare `localhost` and an IPv6 literal do not, and neither
+ * is an R2 endpoint.
+ */
+const R2_ENDPOINT_HOST =
+  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
+
+/**
+ * A port that something could actually be listening on.
+ *
+ * URL normalisation already strips the https default and rejects anything above
+ * 65535, so in practice this catches `:0` and restates the rest — which is the
+ * point: the value is about to be concatenated into a header, and "the parser
+ * would have caught it" is the assumption this whole function exists to stop
+ * relying on.
+ */
+const R2_ENDPOINT_PORT = /^[1-9][0-9]{0,4}$/
+
+/**
  * The one cross-origin request a browser ever makes on behalf of this
  * application: the direct-to-private-storage `PUT` in
  * src/app/admin/research/new/direct-upload.tsx.
@@ -32,9 +66,14 @@ const R2_BUCKET_LABEL = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/
  *
  * Read at build time, which is when Next bakes `headers()` into the build. A
  * deployment that turns the flag on must rebuild, which is the same rule the
- * rest of this file already lives under.
+ * rest of this file already lives under — and, since an independent review
+ * demonstrated that a runtime flip silently violates it, that rule is now
+ * enforced rather than documented: the value this returns is also published to
+ * the build as `CSP_DIRECT_UPLOAD_ORIGIN` (see `nextConfig.env` below), and
+ * `directUploadReadiness()` in src/lib/env.ts refuses to sign anything when the
+ * marker is absent. One derivation, in this function, consumed in two places.
  */
-function directUploadOrigin(env: Env): string | null {
+export function directUploadOrigin(env: Env): string | null {
   if (env.R2_DIRECT_UPLOAD_READY !== 'true') return null
 
   const endpoint = env.R2_ENDPOINT
@@ -42,16 +81,27 @@ function directUploadOrigin(env: Env): string | null {
   if (!endpoint || !bucket) return null
   if (!R2_BUCKET_LABEL.test(bucket)) return null
 
-  let host: string
+  let url: URL
   try {
-    const url = new URL(endpoint)
-    if (url.protocol !== 'https:') return null
-    host = url.host
+    url = new URL(endpoint)
   } catch {
     return null
   }
 
-  return `https://${bucket}.${host}`
+  if (url.protocol !== 'https:') return null
+  // Credentials in a storage endpoint are a misconfiguration, and `new URL()`
+  // drops them silently — so a policy built from one would be built from a
+  // value the deployer did not think they had written.
+  if (url.username !== '' || url.password !== '') return null
+  // An R2 endpoint is an origin. A path, query or fragment means the variable
+  // holds something else (a bucket URL, a pasted console link, a backslash that
+  // parsed into a path), and guessing which part of it was meant is not this
+  // function's job.
+  if (url.pathname !== '/' || url.search !== '' || url.hash !== '') return null
+  if (!R2_ENDPOINT_HOST.test(url.hostname)) return null
+  if (url.port !== '' && !R2_ENDPOINT_PORT.test(url.port)) return null
+
+  return `https://${bucket}.${url.host}`
 }
 
 /**
@@ -170,6 +220,17 @@ const nextConfig: NextConfig = {
   },
 
   poweredByHeader: false,
+
+  // The storage grant, published to the build so the server cannot disagree
+  // with the header it ships. Next inlines these at build time, so the value a
+  // running server sees is the one this build derived — setting
+  // CSP_DIRECT_UPLOAD_ORIGIN in a deployment's environment does nothing, which
+  // is the entire point. Empty string, not `undefined`: an absent grant has to
+  // be representable, and `directUploadReadiness()` treats empty as absent.
+  // Not a secret — it is already stated in a public response header.
+  env: {
+    CSP_DIRECT_UPLOAD_ORIGIN: directUploadOrigin(process.env) ?? '',
+  },
 
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders() }]

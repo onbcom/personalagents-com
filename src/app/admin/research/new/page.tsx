@@ -15,7 +15,7 @@ import { redirect } from 'next/navigation'
 import { randomUUID } from 'node:crypto'
 import { sql } from '@/lib/db'
 import {
-  directUploadReady,
+  directUploadReadiness,
   modelRuntimeMode,
   maxDirectUploadReportBytes,
   maxReportBytes,
@@ -29,7 +29,10 @@ import { ACCEPTED_CONTENT_TYPES } from '@/lib/research/intake'
 import { ActionForm } from '../../_components/action-form'
 import { submitResearchReportAction } from '../actions'
 import { DirectUpload } from './direct-upload'
-import { DIRECT_UPLOAD_UNAVAILABLE_MESSAGE } from '@/lib/research/upload'
+import {
+  DIRECT_UPLOAD_REBUILD_REQUIRED_MESSAGE,
+  DIRECT_UPLOAD_UNAVAILABLE_MESSAGE,
+} from '@/lib/research/upload'
 
 // Per-operator, and it mints a fresh run id on each render. Caching it would
 // hand two runs the same id.
@@ -86,6 +89,10 @@ export default async function NewResearchPage({
   // Minted per render, and printed into the prompt the operator copies.
   const researchRunId = randomUUID()
   const today = new Date().toISOString().slice(0, 10)
+  // The same decision `reserveReportUpload` makes, from the same source, so the
+  // screen cannot offer an uploader whose signed URL the server would refuse —
+  // or whose PUT the delivered Content-Security-Policy would block.
+  const uploadReadiness = directUploadReadiness()
 
   const prompt = selected
     ? renderDeepResearchPrompt({
@@ -339,7 +346,7 @@ export default async function NewResearchPage({
             </p>
 
             <div className="mt-6 rounded-card border border-space-200 bg-white p-6">
-              {directUploadReady() ? (
+              {uploadReadiness.ready ? (
                 <DirectUpload
                   platformId={selected.id}
                   researchRunId={researchRunId}
@@ -353,7 +360,9 @@ export default async function NewResearchPage({
                 // operator filling in a form that cannot possibly succeed is
                 // being told something untrue by the screen.
                 <p className="whitespace-pre-wrap text-sm text-space-700">
-                  {DIRECT_UPLOAD_UNAVAILABLE_MESSAGE}
+                  {uploadReadiness.reason === 'not_enabled'
+                    ? DIRECT_UPLOAD_UNAVAILABLE_MESSAGE
+                    : DIRECT_UPLOAD_REBUILD_REQUIRED_MESSAGE}
                 </p>
               )}
             </div>

@@ -181,6 +181,68 @@ describe('the storage upload origin is derived, never trusted', () => {
       ...UPLOAD_ENABLED,
       RESEARCH_REPORT_BUCKET: 'bucket\r\nX-Injected: yes',
     },
+
+    // The endpoint host reaches the header exactly as the bucket does, so it is
+    // checked exactly as thoroughly. WHATWG URL parsing is not that check: it
+    // admits ';' and ',' in a hostname, decodes '%3B' into ';', silently drops
+    // credentials, and keeps a path — each of which puts something in the
+    // header that the policy's author did not write.
+    'the endpoint host would open a second directive': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: 'https://acct0.example.com;default-src',
+    },
+    'the endpoint host smuggles a percent-encoded directive separator': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: 'https://a%3Bfoo.example.com',
+    },
+    'the endpoint host would split the header into a second policy': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: 'https://a,b.example.com',
+    },
+    'the endpoint carries credentials': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: `https://user:pass@${ACCOUNT_HOST}`,
+    },
+    'the endpoint carries a path': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: `https://${ACCOUNT_HOST}/bucket`,
+    },
+    'the endpoint carries a backslash that parses into a path': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: `https://${ACCOUNT_HOST}\\\\evil.example.com`,
+    },
+    'the endpoint carries a query': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: `https://${ACCOUNT_HOST}?x=1`,
+    },
+    'the endpoint carries a fragment': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: `https://${ACCOUNT_HOST}#x`,
+    },
+    'the endpoint host is a bare single label': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: 'https://localhost',
+    },
+    'the endpoint host is an IPv6 literal': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: 'https://[::1]',
+    },
+    'the endpoint host has an empty label': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: 'https://a..example.com',
+    },
+    'the endpoint host has a hyphen-terminated label': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: 'https://-acct.example.com',
+    },
+    'the endpoint host is not fully qualified in canonical form': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: `https://${ACCOUNT_HOST}.`,
+    },
+    'the endpoint names a port no service can listen on': {
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: `https://${ACCOUNT_HOST}:0`,
+    },
   }
 
   it.each(Object.entries(REFUSED))(
@@ -195,8 +257,50 @@ describe('the storage upload origin is derived, never trusted', () => {
       ...UPLOAD_ENABLED,
       R2_ENDPOINT: 'https://host.example.com/../..;x',
     })
+    expect(policy).toBe(BASELINE)
     expect(policy).not.toContain('..')
     expect(policy.split(';').length).toBe(BASELINE.split(';').length)
+  })
+
+  /**
+   * The property the REFUSED table above is really asserting, stated once
+   * against the header text rather than case by case: no hostile endpoint may
+   * change the SHAPE of the header. A case that slipped through with a widened
+   * host would still be caught here even if someone weakened `toBe(BASELINE)`.
+   */
+  it.each(Object.entries(REFUSED))(
+    'never changes the number of directives or policies when %s',
+    (_reason, env) => {
+      const policy = buildContentSecurityPolicy(env)
+      expect(policy.split(';').length).toBe(BASELINE.split(';').length)
+      expect(policy.split(',').length).toBe(1)
+      expect(policy).not.toMatch(/[\s]{2}|[\r\n]/)
+    },
+  )
+
+  it('grants the exact origin for a canonical Cloudflare R2 endpoint', () => {
+    expect(buildContentSecurityPolicy(UPLOAD_ENABLED)).toBe(WITH_UPLOAD)
+  })
+
+  it('accepts an endpoint whose host is upper-case and grants its canonical form', () => {
+    // URL parsing lower-cases an ASCII host, so this is the same endpoint
+    // written differently — a validator that rejected it would fail a real
+    // deployment closed for no reason.
+    const policy = buildContentSecurityPolicy({
+      ...UPLOAD_ENABLED,
+      R2_ENDPOINT: `https://${ACCOUNT_HOST.toUpperCase()}`,
+    })
+    expect(policy).toBe(WITH_UPLOAD)
+  })
+
+  it('keeps a usable non-default port on the granted origin', () => {
+    const connect = directives(
+      buildContentSecurityPolicy({
+        ...UPLOAD_ENABLED,
+        R2_ENDPOINT: `https://${ACCOUNT_HOST}:8443`,
+      }),
+    ).get('connect-src')
+    expect(connect).toBe(`'self' https://${BUCKET}.${ACCOUNT_HOST}:8443`)
   })
 
   it('permits exactly the origin presignUpload actually signs', async () => {

@@ -22,7 +22,7 @@ import { redirect } from 'next/navigation'
 import { currentOperator } from '@/lib/session'
 import { listImplementationRequests } from '@/lib/consultations/requests'
 import { ownerAlertEmail } from '@/lib/env'
-import { ALERT_LABEL, needsAttention } from './labels'
+import { ALERT_LABEL, needsAttention, reportQueueReadFailure } from './labels'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { robots: { index: false, follow: false } }
@@ -36,8 +36,7 @@ export default async function AdminRequestsPage() {
   try {
     requests = await listImplementationRequests(50)
   } catch (error) {
-    console.error('[admin] assistance request queue read failed', error)
-    readError = error instanceof Error ? error.message : 'Unknown error.'
+    readError = reportQueueReadFailure(error)
   }
 
   const unannounced = requests.filter((request) => needsAttention(request.ownerAlertState))
@@ -71,9 +70,7 @@ export default async function AdminRequestsPage() {
       </header>
 
       {readError ? (
-        <p className="mt-10 rounded-card bg-space-100 p-5 text-sm text-space-700">
-          The queue could not be read: {readError}
-        </p>
+        <p className="mt-10 rounded-card bg-space-100 p-5 text-sm text-space-700">{readError}</p>
       ) : (
         <section className="mt-10 border-t border-space-200 pt-8">
           <h2 className="text-xl">

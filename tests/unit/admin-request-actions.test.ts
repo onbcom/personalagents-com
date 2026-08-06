@@ -107,6 +107,19 @@ describe('retryOwnerAlertAction — authorisation', () => {
     expect(result.ok).toBe(false)
     expect(mocks.notifyOwnerOfAssistanceRequest).not.toHaveBeenCalled()
   })
+
+  it('refuses a value that is not an id, rather than handing it to the service', async () => {
+    // FormData is untrusted input in exactly the way a JSON body is, and this
+    // file's house rule is that it is parsed with Zod before it travels. The
+    // service does validate, but a caller that leans on the callee to do it has
+    // no rule left the moment a second caller appears.
+    for (const malformed of ['not-a-uuid', `${REQUEST_ID} OR 1=1`, `${REQUEST_ID}x`]) {
+      const result = await retryOwnerAlertAction(INITIAL, form(malformed))
+
+      expect(result.ok).toBe(false)
+      expect(mocks.notifyOwnerOfAssistanceRequest).not.toHaveBeenCalled()
+    }
+  })
 })
 
 // ---------------------------------------------------------------------------

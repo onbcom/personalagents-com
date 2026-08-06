@@ -23,6 +23,7 @@
  * "already in flight".
  */
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { requireOperator } from '@/lib/session'
 import {
   MAX_OWNER_ALERT_ATTEMPTS,
@@ -30,6 +31,15 @@ import {
   type OwnerAlertOutcome,
 } from '@/lib/consultations/requests'
 import type { ActionState } from '../actions'
+
+/**
+ * FormData is untrusted input in exactly the way a JSON body is, and this
+ * codebase's rule (src/app/admin/actions.ts) is that an action parses its own
+ * input with Zod rather than leaning on the service it calls. The service does
+ * validate; a caller that relies on the callee to do it has no rule left the
+ * moment a second caller appears.
+ */
+const Uuid = z.string().uuid()
 
 /**
  * Every outcome stated as what it actually was.
@@ -108,15 +118,17 @@ export async function retryOwnerAlertAction(
     return { ok: false, message: 'Not authorised.', tone: 'error' }
   }
 
-  const requestId = form.get('requestId')
-  if (typeof requestId !== 'string' || requestId.trim() === '') {
+  const submitted = form.get('requestId')
+  const parsed = Uuid.safeParse(typeof submitted === 'string' ? submitted.trim() : submitted)
+  if (!parsed.success) {
     return { ok: false, message: 'No request was named, so nothing was sent.', tone: 'error' }
   }
+  const requestId = parsed.data
 
-  const outcome = await notifyOwnerOfAssistanceRequest(requestId.trim())
+  const outcome = await notifyOwnerOfAssistanceRequest(requestId)
 
   revalidatePath('/admin/requests/')
-  revalidatePath(`/admin/requests/${requestId.trim()}/`)
+  revalidatePath(`/admin/requests/${requestId}/`)
 
   return describe(outcome)
 }

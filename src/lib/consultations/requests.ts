@@ -165,21 +165,72 @@ function buildOwnerAlert(row: ClaimedRow): { subject: string; text: string } {
 }
 
 /**
+ * The predicate every terminal write carries.
+ *
+ * A terminal write belongs to ONE attempt, and may only land while that attempt
+ * is still the one in flight. Matching on the id alone would let an attempt that
+ * stalled past the lease, was superseded, and only then returned overwrite a
+ * newer attempt's outcome — recording 'failed' over a delivery the provider
+ * actually confirmed, and offering an operator a retry for an alert already
+ * sent. That is currently unreachable because the send is bounded well under the
+ * lease by the adapter's own timeout, but the reachability argument rests on a
+ * hosting limit rather than on anything in this module, so the guard is written
+ * down instead of assumed.
+ */
+const CLAIMED_ATTEMPT_GUARD = `AND intent = 'implementation_assistance'
+        AND owner_alert_state = 'sending'`
+
+/**
  * Records that there was nowhere to send, without consuming an attempt.
  *
  * A missing owner address is a configuration fact, not a delivery failure, and
  * burning the bounded attempts on it would mean that fixing the configuration
  * left a request that could no longer be alerted.
+ *
+ * Runs BEFORE anything has established that the id names a row, which is why it
+ * carries the intent predicate and reports whether it matched. Without the
+ * predicate it would stamp alert state onto a voice consultation sharing the
+ * table — a row that was never owed an alert, whose 'not_requested' default
+ * exists to say exactly that. Without the answer, a caller would have to report
+ * 'nothing was sent and the request is still waiting' about a request that does
+ * not exist, which is the same untrue statement this module exists to prevent.
  */
-async function recordNotConfigured(requestId: string, emailSendId: string | null): Promise<void> {
+async function recordNothingToSendTo(requestId: string): Promise<boolean> {
+  const row = await sqlOne<{ id: string }>(
+    `UPDATE consultation_requests
+        SET owner_alert_state = 'not_configured',
+            owner_alert_last_attempt_at = now(),
+            updated_at = now()
+      WHERE id = $1
+        AND intent = 'implementation_assistance'
+    RETURNING id`,
+    [requestId],
+  )
+  return row !== null
+}
+
+/**
+ * Records that the PROVIDER had no credentials, after an attempt was consumed.
+ *
+ * The same state as `recordNothingToSendTo` writes and a different fact: this
+ * one happened downstream of a won claim, so the row is known to exist and the
+ * attempt is already spent. Guarded like the other terminal writes.
+ */
+async function recordProviderNotConfigured(
+  requestId: string,
+  emailSendId: string | null,
+  attempt: number,
+): Promise<void> {
   await sql(
     `UPDATE consultation_requests
         SET owner_alert_state = 'not_configured',
             owner_alert_email_send_id = COALESCE($2, owner_alert_email_send_id),
             owner_alert_last_attempt_at = now(),
             updated_at = now()
-      WHERE id = $1`,
-    [requestId, emailSendId],
+      WHERE id = $1
+        ${CLAIMED_ATTEMPT_GUARD}
+        AND owner_alert_attempts = $3`,
+    [requestId, emailSendId, attempt],
   )
 }
 
@@ -236,8 +287,12 @@ export async function notifyOwnerOfAssistanceRequest(
   try {
     const owner = ownerAlertEmail()
     if (!owner) {
-      await recordNotConfigured(requestId, null)
-      return { ok: false, code: 'not_configured' }
+      // Whether the request exists is a fact about the database; whether an
+      // alert can be sent is a deployment setting. The second may not change
+      // the answer to the first, so an id that names no assistance request is
+      // reported as unknown here exactly as it is when an owner IS configured.
+      const exists = await recordNothingToSendTo(requestId)
+      return exists ? { ok: false, code: 'not_configured' } : { ok: false, code: 'unknown_request' }
     }
 
     const claimed = await sqlOne<ClaimedRow>(CLAIM_ALERT, [
@@ -268,8 +323,10 @@ export async function notifyOwnerOfAssistanceRequest(
                 owner_alert_email_send_id = $2,
                 owner_alert_error = NULL,
                 updated_at = now()
-          WHERE id = $1`,
-        [requestId, sent.emailSendId],
+          WHERE id = $1
+            ${CLAIMED_ATTEMPT_GUARD}
+            AND owner_alert_attempts = $3`,
+        [requestId, sent.emailSendId, claimed.owner_alert_attempts],
       )
       // 'deduped' means this exact attempt's message was already accepted. The
       // owner has it; saying 'sent' again would claim a second notification.
@@ -277,7 +334,7 @@ export async function notifyOwnerOfAssistanceRequest(
     }
 
     if (sent.code === 'not_configured') {
-      await recordNotConfigured(requestId, sent.emailSendId)
+      await recordProviderNotConfigured(requestId, sent.emailSendId, claimed.owner_alert_attempts)
       return { ok: false, code: 'not_configured' }
     }
 
@@ -287,7 +344,9 @@ export async function notifyOwnerOfAssistanceRequest(
               owner_alert_email_send_id = $2,
               owner_alert_error = $3,
               updated_at = now()
-        WHERE id = $1`,
+        WHERE id = $1
+          ${CLAIMED_ATTEMPT_GUARD}
+          AND owner_alert_attempts = $4`,
       [
         requestId,
         sent.emailSendId,
@@ -295,6 +354,7 @@ export async function notifyOwnerOfAssistanceRequest(
           0,
           MAX_STORED_ERROR_CHARS,
         ),
+        claimed.owner_alert_attempts,
       ],
     )
     return { ok: false, code: 'provider_failed' }

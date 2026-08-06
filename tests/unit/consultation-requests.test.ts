@@ -39,12 +39,17 @@ import {
   notifyOwnerOfAssistanceRequest,
 } from '../../src/lib/consultations/requests'
 import { ownerAlertEmail } from '../../src/lib/env'
+import { reportQueueReadFailure } from '../../src/app/admin/requests/labels'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
 const MIGRATION = readFileSync(path.join(REPO_ROOT, 'migrations/0015_owner_alerts.sql'), 'utf8')
 
 const REQUEST_ID = '22222222-2222-4222-8222-222222222222'
 const SESSION_ID = '11111111-1111-4111-8111-111111111111'
+/** A voice consultation sharing `consultation_requests`, owed no alert, ever. */
+const CONSULTATION_ID = '33333333-3333-4333-8333-333333333333'
+/** Well-formed, and names nothing. */
+const UNKNOWN_ID = '44444444-4444-4444-8444-444444444444'
 
 /** The row the claiming UPDATE returns when this call won the claim. */
 function claimed(attempts = 1, overrides: Record<string, unknown> = {}) {
@@ -143,12 +148,15 @@ describe('ownerAlertEmail', () => {
 describe('notifyOwnerOfAssistanceRequest — no owner configured', () => {
   it('records the request as unalerted and sends nothing at all', async () => {
     delete process.env.OWNER_ALERT_EMAIL
+    // The write reports whether it matched a row, because a statement that
+    // cannot say whether the request exists cannot tell the truth about it.
+    sqlOneMock.mockResolvedValue({ id: REQUEST_ID })
 
     const outcome = await notifyOwnerOfAssistanceRequest(REQUEST_ID)
 
     expect(outcome).toEqual({ ok: false, code: 'not_configured' })
     expect(sendEmailMock).not.toHaveBeenCalled()
-    expect(sqlMock).toHaveBeenCalledWith(
+    expect(sqlOneMock).toHaveBeenCalledWith(
       expect.stringContaining("owner_alert_state = 'not_configured'"),
       expect.arrayContaining([REQUEST_ID]),
     )
@@ -156,10 +164,117 @@ describe('notifyOwnerOfAssistanceRequest — no owner configured', () => {
 
   it('does not burn a bounded attempt on a deployment that has nowhere to send', async () => {
     delete process.env.OWNER_ALERT_EMAIL
+    sqlOneMock.mockResolvedValue({ id: REQUEST_ID })
 
     await notifyOwnerOfAssistanceRequest(REQUEST_ID)
 
-    expect(sqlOneMock).not.toHaveBeenCalled()
+    // Routing this path through the claiming UPDATE would consume one of the
+    // five attempts a request ever gets, so fixing the configuration later
+    // would leave a request that could no longer be alerted.
+    const consuming = [...sqlOneMock.mock.calls, ...sqlMock.mock.calls].filter(([text]) =>
+      /owner_alert_attempts\s*=\s*owner_alert_attempts\s*\+/.test(String(text)),
+    )
+    expect(consuming).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Which row an alert may touch, and what an id means
+// ---------------------------------------------------------------------------
+
+/**
+ * A database stand-in that answers the intent predicate instead of ignoring it.
+ *
+ * The defect these tests exist to catch is a statement that reaches the right
+ * id through the wrong WHERE clause, and a mock returning a fixed row whatever
+ * the SQL says cannot fail on that mutation — the return value is not what is
+ * wrong. So this fake holds the two kinds of row that share
+ * `consultation_requests`, one assistance request and one voice consultation,
+ * and applies each statement's own intent predicate to them. Drop
+ * `AND intent = 'implementation_assistance'` from any statement and the
+ * consultation row starts matching, which is precisely the production
+ * behaviour under test.
+ *
+ * `id` is `$1` in every statement in the module, which is what makes reading
+ * the parameter list this simply legitimate.
+ */
+const TABLE: Record<string, Record<string, unknown>> = {
+  [REQUEST_ID]: { ...claimed(1), intent: 'implementation_assistance', owner_alert_state: 'pending' },
+  [CONSULTATION_ID]: {
+    ...claimed(0, { id: CONSULTATION_ID, session_id: null, notes: null }),
+    intent: 'consultation',
+    owner_alert_state: 'not_requested',
+  },
+}
+
+function rowMatching(text: string, params: readonly unknown[]): Record<string, unknown> | null {
+  const row = TABLE[String(params[0])]
+  if (!row) return null
+  const scopedToAssistance = /intent\s*=\s*'implementation_assistance'/.test(text)
+  if (scopedToAssistance && row.intent !== 'implementation_assistance') return null
+  return { ...row }
+}
+
+describe('notifyOwnerOfAssistanceRequest — which row an id names', () => {
+  beforeEach(() => {
+    sqlOneMock.mockImplementation(async (text: string, params: readonly unknown[] = []) =>
+      rowMatching(text, params),
+    )
+  })
+
+  describe('with no owner address configured', () => {
+    beforeEach(() => {
+      delete process.env.OWNER_ALERT_EMAIL
+    })
+
+    it('records the assistance request as having nowhere to send', async () => {
+      const outcome = await notifyOwnerOfAssistanceRequest(REQUEST_ID)
+
+      expect(outcome).toEqual({ ok: false, code: 'not_configured' })
+    })
+
+    it('will not stamp alert state on a voice consultation sharing the table', async () => {
+      const outcome = await notifyOwnerOfAssistanceRequest(CONSULTATION_ID)
+
+      // 'not_requested' is that row saying it was never owed an alert. Nothing
+      // here may overwrite that, and nothing here may imply the row is one of
+      // the requests an operator is meant to work.
+      expect(outcome).toEqual({ ok: false, code: 'unknown_request' })
+      expect(sendEmailMock).not.toHaveBeenCalled()
+    })
+
+    it('does not describe a request that does not exist as one still waiting', async () => {
+      const outcome = await notifyOwnerOfAssistanceRequest(UNKNOWN_ID)
+
+      expect(outcome).toEqual({ ok: false, code: 'unknown_request' })
+    })
+  })
+
+  describe('with an owner address configured', () => {
+    it('alerts about the assistance request', async () => {
+      const outcome = await notifyOwnerOfAssistanceRequest(REQUEST_ID)
+
+      expect(outcome).toEqual({ ok: true, code: 'sent' })
+    })
+
+    it('says a voice consultation id names no assistance request', async () => {
+      const outcome = await notifyOwnerOfAssistanceRequest(CONSULTATION_ID)
+
+      expect(outcome).toEqual({ ok: false, code: 'unknown_request' })
+      expect(sendEmailMock).not.toHaveBeenCalled()
+    })
+  })
+
+  it('gives an id the same answer whether or not an owner address is configured', async () => {
+    // Whether a request exists is a fact about the database. A deployment
+    // setting may decide whether an alert can be sent; it may not decide what
+    // an id means.
+    const configured = await notifyOwnerOfAssistanceRequest(CONSULTATION_ID)
+    delete process.env.OWNER_ALERT_EMAIL
+    const unconfigured = await notifyOwnerOfAssistanceRequest(CONSULTATION_ID)
+
+    expect(configured).toEqual({ ok: false, code: 'unknown_request' })
+    expect(unconfigured).toEqual({ ok: false, code: 'unknown_request' })
   })
 })
 
@@ -361,8 +476,97 @@ describe('notifyOwnerOfAssistanceRequest — claiming', () => {
 })
 
 // ---------------------------------------------------------------------------
+// Writing down the outcome of THIS attempt
+// ---------------------------------------------------------------------------
+
+describe('notifyOwnerOfAssistanceRequest — terminal writes', () => {
+  /** The terminal write this attempt made, whatever state it recorded. */
+  function terminalWrite(state: string): [string, unknown[]] {
+    const call = sqlMock.mock.calls.find(([text]) =>
+      String(text).includes(`owner_alert_state = '${state}'`),
+    )
+    expect(call).toBeDefined()
+    return call as [string, unknown[]]
+  }
+
+  it('records a send against the attempt that made it, not against whatever the row says now', async () => {
+    sqlOneMock.mockResolvedValueOnce(claimed(4))
+
+    await notifyOwnerOfAssistanceRequest(REQUEST_ID)
+
+    const [text, params] = terminalWrite('sent')
+    // An attempt that stalls past the 300s lease, is superseded by a later
+    // attempt that succeeds, and only then returns must not be able to write
+    // over the newer attempt's outcome. Matching on the id alone lets it.
+    expect(text).toContain("owner_alert_state = 'sending'")
+    expect(text).toMatch(/owner_alert_attempts = \$\d/)
+    expect(text).toContain("intent = 'implementation_assistance'")
+    expect(params).toContain(4)
+  })
+
+  it('records a failure the same way, so a stale attempt cannot bury a newer one', async () => {
+    sqlOneMock.mockResolvedValueOnce(claimed(2))
+    sendEmailMock.mockResolvedValue({
+      ok: false,
+      code: 'failed',
+      emailSendId: 'send-1',
+      error: 'connect ETIMEDOUT 203.0.113.9:443',
+    })
+
+    await notifyOwnerOfAssistanceRequest(REQUEST_ID)
+
+    const [text, params] = terminalWrite('failed')
+    expect(text).toContain("owner_alert_state = 'sending'")
+    expect(text).toMatch(/owner_alert_attempts = \$\d/)
+    expect(text).toContain("intent = 'implementation_assistance'")
+    expect(params).toContain(2)
+  })
+
+  it('records an unconfigured provider against its own attempt too', async () => {
+    sqlOneMock.mockResolvedValueOnce(claimed(3))
+    sendEmailMock.mockResolvedValue({ ok: false, code: 'not_configured', emailSendId: 'send-1' })
+
+    await notifyOwnerOfAssistanceRequest(REQUEST_ID)
+
+    const [text, params] = terminalWrite('not_configured')
+    expect(text).toContain("owner_alert_state = 'sending'")
+    expect(text).toContain("intent = 'implementation_assistance'")
+    expect(params).toContain(3)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // The operator queue
 // ---------------------------------------------------------------------------
+
+describe('reportQueueReadFailure', () => {
+  it('tells the operator the queue is unreadable without repeating the driver', () => {
+    const error = new Error(
+      'connect ECONNREFUSED db-prod.internal:5432 — password authentication failed for user "app_user"',
+    )
+
+    const message = reportQueueReadFailure(error)
+
+    // A driver error names hosts, databases and roles. The operator needs to
+    // know the list is not empty-but-unread; they do not need the topology.
+    expect(message).not.toContain('db-prod.internal')
+    expect(message).not.toContain('app_user')
+    expect(message).not.toContain('5432')
+    expect(message).toContain('could not be read')
+  })
+
+  it('keeps the detail rather than discarding it, by logging it server-side', () => {
+    const error = new Error('connect ECONNREFUSED db-prod.internal:5432')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    try {
+      reportQueueReadFailure(error)
+      expect(logged).toHaveBeenCalledWith(expect.any(String), error)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+})
 
 describe('listImplementationRequests', () => {
   it('reads the requests table itself, newest first, bounded', async () => {

@@ -6,6 +6,9 @@ const NAV = [
   { href: '/use-cases/', label: 'Use cases' },
   { href: '/articles/', label: 'Articles' },
   { href: '/what-is-an-agent/', label: 'What is an agent?' },
+  // Aileen is not live — the badge next to the label is deliberate so the
+  // nav itself never overstates availability (INTPREV-04).
+  { href: '/aileen/', label: 'Aileen', badge: 'Coming soon' },
 ] as const
 
 export function SiteHeader() {
@@ -25,9 +28,14 @@ export function SiteHeader() {
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="text-space-700 transition-colors hover:text-space-950"
+                  className="inline-flex items-center gap-1.5 text-space-700 transition-colors hover:text-space-950"
                 >
                   {item.label}
+                  {'badge' in item ? (
+                    <span className="rounded-full bg-space-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-space-500">
+                      {item.badge}
+                    </span>
+                  ) : null}
                 </Link>
               </li>
             ))}
@@ -48,8 +56,13 @@ export function SiteHeader() {
         <ul className="mx-auto flex max-w-6xl gap-5 overflow-x-auto px-5 py-2 text-sm">
           {NAV.map((item) => (
             <li key={item.href} className="shrink-0">
-              <Link href={item.href} className="text-space-700">
+              <Link href={item.href} className="inline-flex items-center gap-1.5 text-space-700">
                 {item.label}
+                {'badge' in item ? (
+                  <span className="rounded-full bg-space-100 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-space-500">
+                    {item.badge}
+                  </span>
+                ) : null}
               </Link>
             </li>
           ))}

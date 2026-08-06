@@ -16,6 +16,7 @@ const COLUMNS = [
       { href: '/quiz/', label: 'Agent finder' },
       { href: '/use-cases/', label: 'Use cases by role' },
       { href: '/setup/', label: 'Setup service' },
+      { href: '/aileen/', label: 'Aileen (coming soon)' },
     ],
   },
   {

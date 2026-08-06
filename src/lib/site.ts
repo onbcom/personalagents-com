@@ -30,3 +30,21 @@ export function absoluteUrl(path: string): string {
   const suffix = path.startsWith('/') ? path : `/${path}`
   return `${siteUrl()}${suffix}`
 }
+
+/**
+ * Canonical URLs and deploy-environment indexing are two different,
+ * deliberately decoupled concerns (Phase 5 correction, 2026-08-06):
+ *  - siteUrl()/NEXT_PUBLIC_SITE_URL continues to drive isProductionSite(), and
+ *    therefore robots/noindex — that SHOULD vary per deploy environment.
+ *  - Canonical <link rel="canonical"> metadata must NEVER vary by deploy
+ *    environment: every environment, including staging, declares the real
+ *    production URL as canonical. PRODUCTION_CANONICAL_BASE is therefore a
+ *    fixed constant, never read from NEXT_PUBLIC_SITE_URL or any other
+ *    deploy-environment variable — a staging-served page cannot accidentally
+ *    declare itself canonical.
+ */
+export const PRODUCTION_CANONICAL_BASE = 'https://personalagents.com'
+
+export function canonicalSiteUrl(): string {
+  return PRODUCTION_CANONICAL_BASE
+}

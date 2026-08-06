@@ -2,7 +2,12 @@ import type { Metadata } from 'next'
 import { Geist, Inter, JetBrains_Mono } from 'next/font/google'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
-import { SITE_NAME, SITE_TAGLINE, isProductionSite, siteUrl } from '@/lib/site'
+import {
+  SITE_NAME,
+  SITE_TAGLINE,
+  canonicalSiteUrl,
+  isProductionSite,
+} from '@/lib/site'
 import './globals.css'
 
 // DESIGN.md: display face for headings (Geist), Inter for body, JetBrains Mono
@@ -26,7 +31,7 @@ const jetbrains = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl()),
+  metadataBase: new URL(canonicalSiteUrl()),
   title: {
     default: `${SITE_NAME} | ${SITE_TAGLINE}`,
     template: `%s | ${SITE_NAME}`,

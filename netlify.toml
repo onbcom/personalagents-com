@@ -11,6 +11,22 @@
 
 # Static assets bypass the server layer on Netlify's CDN, so the security
 # headers set in next.config.ts do not reach them. They are re-declared here.
+#
+# Strict-Transport-Security is here for a second, stronger reason: Netlify's
+# edge sets its own HSTS on the default `*.netlify.app` domain —
+# `max-age=31536000; includeSubDomains; preload` — and that platform value
+# replaces the one the Next runtime sends. Deploy preview
+# 6a741f59cb2dd45011baefd7 delivered exactly that: one year, not the two this
+# application states. Declaring the header here is Netlify's documented way to
+# override the platform default, so the edge now states the application's own
+# value instead of a shorter one. tests/unit/netlify-edge-headers.test.ts pins
+# these against securityHeaders() so the two can no longer drift.
+#
+# Content-Security-Policy is deliberately NOT re-declared: it is derived at
+# build time in next.config.ts, a hand-copied second policy would drift from it,
+# and documents — the only responses a policy acts on — are served through the
+# Next runtime, which is already delivering it (verified in the same preview on
+# a prerendered route, a dynamic route, and a 404).
 [[headers]]
   for = "/*"
   [headers.values]
@@ -18,6 +34,7 @@
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Strict-Transport-Security = "max-age=63072000; includeSubDomains; preload"
 
 # The admin surface must never be indexed, at the edge, regardless of what
 # the application renders.
@@ -26,18 +43,37 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow, noarchive"
 
-# Deploy Previews and branch deploys must never be indexed. Only the
-# production context omits this.
 [context.deploy-preview]
   [context.deploy-preview.environment]
     NEXT_PUBLIC_SITE_URL = "https://deploy-preview.personalagents.netlify.app"
 
-[[context.deploy-preview.headers]]
-  for = "/*"
-  [context.deploy-preview.headers.values]
-    X-Robots-Tag = "noindex, nofollow"
-
-[[context.branch-deploy.headers]]
-  for = "/*"
-  [context.branch-deploy.headers.values]
-    X-Robots-Tag = "noindex, nofollow"
+# Deploy Previews and branch deploys must never be indexed — and they are not.
+#
+# There used to be `[[context.deploy-preview.headers]]` and
+# `[[context.branch-deploy.headers]]` blocks here, each asking for
+# `X-Robots-Tag = "noindex, nofollow"`. They are gone because headers in this
+# file cannot be scoped to a deploy context at all: Netlify's file-based
+# configuration reference states that headers "are GLOBAL for all builds — they
+# do not get scoped to contexts no matter where you define them in the file."
+# So those blocks were one of two things, and both are reasons to delete them:
+# silently inert, which is a comment pretending to be a control; or hoisted to
+# every context, which would have published `noindex` on production and
+# de-indexed a business whose entire model is being found and trusted. The
+# preview run cannot tell the two apart — the platform header described next
+# overwrites whatever a preview response would otherwise have carried — so the
+# safe reading is the dangerous one, and the blocks go.
+#
+# What actually protects previews is Netlify itself: Deploy Previews,
+# unpublished production deploys, and superseded branch deploys are served with
+# `X-Robots-Tag: noindex` by the platform. That is what deploy preview
+# 6a741f59cb2dd45011baefd7 delivered — bare `noindex`, the platform's value,
+# never the `noindex, nofollow` this file asked for. noindex is the directive
+# that keeps a preview out of an index; `nofollow` only declines to pass link
+# equity onward, and no supported configuration adds it to previews alone.
+# It is therefore not added: the only lever this file has is the global one
+# above, and reaching for `nofollow` there would trade a real production
+# ranking cost for a directive previews do not need.
+#
+# The one X-Robots-Tag this file sets is the /admin/* rule above, which is
+# global on purpose — the admin surface must stay unindexed in every context,
+# production included.

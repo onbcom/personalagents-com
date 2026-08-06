@@ -147,11 +147,59 @@ export function maxFetchBytes(): number {
  *
  * Deliberately much smaller than `maxFetchBytes()`: SPEC.md §8.3 requires large
  * reports to go directly to private storage through a presigned URL rather than
- * through a Netlify request body, and that path is not built yet. This cap is
- * what makes the missing path a clear refusal instead of a truncated upload.
+ * through a Netlify request body. This cap is what keeps them off that path.
  */
 export function maxReportBytes(): number {
   return intEnv('MAX_REPORT_BYTES', 4 * 1024 * 1024)
+}
+
+/**
+ * Absolute ceiling on a direct-to-storage report, whatever the environment says.
+ *
+ * Finalize has to hold the whole object in memory to hash it — R2 states an
+ * object's ETag, not its SHA-256, so the only way to know what the bytes are is
+ * to read them (src/lib/research/upload.ts). That makes this number a memory
+ * bound on a serverless function, not a preference, so a mistyped env var may
+ * lower it and may not raise it.
+ */
+const DIRECT_UPLOAD_HARD_MAX_BYTES = 64 * 1024 * 1024
+
+/**
+ * Ceiling on a Deep Research report uploaded straight to private storage.
+ *
+ * Larger than `maxReportBytes()` because the bytes never touch a request body,
+ * and still bounded because they do have to be read back to be verified. A
+ * Deep Research export is prose: 32 MB is roughly an order of magnitude beyond
+ * the largest plausible report, which is the size an accident is caught at.
+ */
+export function maxDirectUploadReportBytes(): number {
+  return Math.min(
+    intEnv('MAX_DIRECT_REPORT_BYTES', 32 * 1024 * 1024),
+    DIRECT_UPLOAD_HARD_MAX_BYTES,
+  )
+}
+
+/**
+ * How long a signed upload reservation stays claimable.
+ *
+ * Capped at the storage adapter's own 900-second presigned-upload maximum: a
+ * reservation outliving the URL it was issued with would be a reservation that
+ * can never be finalized honestly, and one outliving nothing is a standing
+ * credential. 15 minutes is enough for a 32 MB upload on a slow connection.
+ */
+export function uploadReservationTtlSeconds(): number {
+  return Math.min(intEnv('UPLOAD_RESERVATION_TTL_SECONDS', 900), 900)
+}
+
+/**
+ * How long a finalize may be in flight before the sweep calls it dead.
+ *
+ * A reservation stuck in 'finalizing' is fail-closed already — no other
+ * finalize can claim it, so nothing is created — but it is also unreadable as
+ * an outcome. This bound turns it into a stated failure someone can see.
+ */
+export function finalizeStaleSeconds(): number {
+  return Math.min(intEnv('UPLOAD_FINALIZE_STALE_SECONDS', 900), 3600)
 }
 
 export function sourceFetchUserAgent(): string {

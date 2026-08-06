@@ -17,6 +17,11 @@ import { z } from 'zod'
 import { requireOperator } from '@/lib/session'
 import { IntakeError, intakeResearchReport } from '@/lib/research/intake'
 import {
+  UploadError,
+  finalizeReportUpload,
+  reserveReportUpload,
+} from '@/lib/research/upload'
+import {
   ProcessingError,
   ingestResearchResult,
   prepareNextReportPacket,
@@ -91,9 +96,9 @@ export async function submitResearchReportAction(
           ok: false,
           message:
             `That file is ${file.size} bytes, over the ${maxReportBytes()}-byte cap for ` +
-            'a submission that travels through the request body. Direct-to-storage ' +
-            'upload for large reports is not built yet — paste the report text, or ' +
-            'split it.',
+            'a submission that travels through the request body. Use the direct-to-' +
+            'storage upload below, which sends the file straight to private storage ' +
+            'instead of through this form.',
         }
       }
       body = Buffer.from(await file.arrayBuffer())
@@ -169,6 +174,158 @@ export async function submitResearchReportAction(
       }
     }
     return { ok: false, message: 'The report was not stored.' }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Direct-to-storage intake (SPEC.md §8.3)
+// ---------------------------------------------------------------------------
+
+/**
+ * What the browser gets back when an upload is authorised.
+ *
+ * The signed URL and its required headers are the only storage detail that ever
+ * leaves the server, and they leave it only in the response to an authenticated
+ * operator's reserve call. No R2 account id, endpoint, bucket, key id, or secret
+ * appears here — the browser is given permission to write one object of one size
+ * and one type for a few minutes, and nothing else.
+ */
+export type ReserveState =
+  | {
+      ok: true
+      reservationId: string
+      url: string
+      requiredHeaders: Record<string, string>
+      expiresAt: string
+    }
+  | { ok: false; message: string }
+
+function uploadMessage(error: UploadError): string {
+  const detail = error.detail?.length ? `\n${error.detail.join('\n')}` : ''
+  return `${error.message}${detail}`
+}
+
+/**
+ * Authorises one upload of one file, and writes down what it is first.
+ *
+ * A server action is a POST endpoint, so authorisation is checked here rather
+ * than inherited from the page that rendered the uploader — and it is checked
+ * before anything is parsed, because the thing being handed out is a credential
+ * that can write to the evidence bucket.
+ *
+ * Everything the report will be recorded as is taken from this call and stored
+ * on the reservation. `finalizeReportUploadAction` accepts none of it again.
+ */
+export async function reserveReportUploadAction(form: FormData): Promise<ReserveState> {
+  try {
+    const operator = await requireOperator()
+
+    const outcome = await reserveReportUpload({
+      platformId: z.string().uuid().parse(form.get('platformId')),
+      researchRunId: z.string().uuid().parse(form.get('researchRunId')),
+      promptVersion: z.string().min(1).max(80).parse(form.get('promptVersion')),
+      reportDate: z.string().min(1).max(10).parse(form.get('reportDate')),
+      mode: z.enum(['hermes_job', 'manual']).parse(form.get('mode')),
+      declaredContentType: z.string().min(1).max(200).parse(form.get('contentType')),
+      byteSize: z.coerce.number().int().positive().parse(form.get('byteSize')),
+      declaredSha256: z.string().min(1).max(200).parse(form.get('sha256')),
+      originalFilename: optionalString(form, 'filename'),
+      referenceUrl: optionalString(form, 'referenceUrl'),
+      operatorCitationUrls: splitUrls(optionalString(form, 'citationUrls') ?? ''),
+      notes: optionalString(form, 'notes'),
+      complete: form.get('complete') === 'on',
+      replacePrevious: form.get('replacePrevious') === 'on',
+      actorId: operator.id,
+      actorEmail: operator.email,
+    })
+
+    return {
+      ok: true,
+      reservationId: outcome.reservationId,
+      url: outcome.url,
+      requiredHeaders: outcome.requiredHeaders,
+      expiresAt: outcome.expiresAt.toISOString(),
+    }
+  } catch (error) {
+    console.error('[admin research reserve]', error)
+
+    if (error instanceof UploadError) {
+      return { ok: false, message: uploadMessage(error) }
+    }
+    if (error instanceof z.ZodError) {
+      return {
+        ok: false,
+        message: `The upload was not authorised:\n${error.issues
+          .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
+          .join('\n')}`,
+      }
+    }
+    return { ok: false, message: 'The upload was not authorised.' }
+  }
+}
+
+/**
+ * Takes a reservation id and nothing else.
+ *
+ * Deliberately: every other fact about the report was written down before the
+ * URL was signed. If this action accepted a platform, a digest, or a size, the
+ * client that just finished writing to the bucket would get to say what its
+ * bytes were — which is the whole thing the reservation exists to prevent.
+ */
+export async function finalizeReportUploadAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const operator = await requireOperator()
+    const reservationId = UUID.parse(form.get('reservationId'))
+
+    const outcome = await finalizeReportUpload({
+      reservationId,
+      actorId: operator.id,
+      actorEmail: operator.email,
+    })
+
+    revalidatePath('/admin/')
+
+    if (outcome.duplicate) {
+      return {
+        ok: true,
+        message:
+          'These exact bytes were already on file for this run, so nothing was written ' +
+          `again. The existing import is report ${outcome.reportId.slice(0, 8)}… on job ` +
+          `${outcome.jobId.slice(0, 8)}….`,
+      }
+    }
+
+    const truncationWarning = outcome.completenessMarkerPresent
+      ? ''
+      : ' The report is missing its terminal completeness marker, which usually means ' +
+        'it was cut off — check it before processing.'
+
+    return {
+      ok: true,
+      message:
+        `Uploaded and verified: the stored object hashes to ${outcome.contentSha256.slice(0, 12)}…, ` +
+        'which is the digest that was declared before the upload was authorised. Recorded ' +
+        `with ${outcome.citationCount} citation(s) and queued as job ${outcome.jobId.slice(0, 8)}…. ` +
+        'Nothing is verified and nothing is public: no claim exists yet.' +
+        truncationWarning,
+    }
+  } catch (error) {
+    console.error('[admin research finalize]', error)
+
+    if (error instanceof UploadError) {
+      return { ok: false, message: uploadMessage(error) }
+    }
+    if (error instanceof IntakeError) {
+      const detail = error.detail?.length ? `\n${error.detail.join('\n')}` : ''
+      return { ok: false, message: `${error.message}${detail}` }
+    }
+    if (error instanceof z.ZodError) {
+      return { ok: false, message: 'That is not a valid reservation.' }
+    }
+    return { ok: false, message: 'The upload was not recorded.' }
   }
 }
 

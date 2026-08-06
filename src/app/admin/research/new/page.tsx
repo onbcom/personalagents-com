@@ -14,7 +14,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { randomUUID } from 'node:crypto'
 import { sql } from '@/lib/db'
-import { modelRuntimeMode, maxReportBytes } from '@/lib/env'
+import { modelRuntimeMode, maxDirectUploadReportBytes, maxReportBytes } from '@/lib/env'
 import { currentOperator } from '@/lib/session'
 import {
   DEEP_RESEARCH_PROMPT_VERSION,
@@ -23,6 +23,7 @@ import {
 import { ACCEPTED_CONTENT_TYPES } from '@/lib/research/intake'
 import { ActionForm } from '../../_components/action-form'
 import { submitResearchReportAction } from '../actions'
+import { DirectUpload } from './direct-upload'
 
 // Per-operator, and it mints a fresh run id on each render. Caching it would
 // hand two runs the same id.
@@ -312,6 +313,34 @@ export default async function NewResearchPage({
                   </span>
                 </label>
               </ActionForm>
+            </div>
+          </section>
+
+          <section className="mt-16">
+            <h2 className="text-xl">4. …or upload a large export directly</h2>
+            <p className="mt-2 max-w-2xl text-space-700">
+              For a report over {Math.floor(maxReportBytes() / 1024 / 1024)} MB. The file
+              goes straight to private storage through a short-lived signed URL instead of
+              through this form, and the server then reads the stored object back and
+              refuses it unless it is exactly the size and digest that were authorised
+              before the upload. Up to{' '}
+              {Math.floor(maxDirectUploadReportBytes() / 1024 / 1024)} MB.
+            </p>
+            <p className="mt-2 max-w-2xl text-sm text-space-600">
+              This step needs JavaScript, because the file is hashed here and sent to
+              storage before anything is recorded. Everything else on this page works
+              without it.
+            </p>
+
+            <div className="mt-6 rounded-card border border-space-200 bg-white p-6">
+              <DirectUpload
+                platformId={selected.id}
+                researchRunId={researchRunId}
+                promptVersion={DEEP_RESEARCH_PROMPT_VERSION}
+                defaultReportDate={today}
+                defaultMode={modelRuntimeMode()}
+                maxBytes={maxDirectUploadReportBytes()}
+              />
             </div>
           </section>
         </>

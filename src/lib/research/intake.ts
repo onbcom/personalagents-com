@@ -31,7 +31,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { sql, sqlOne, transaction } from '../db'
-import { maxReportBytes } from '../env'
+import { maxDirectUploadReportBytes, maxReportBytes } from '../env'
 import { getReportStorage } from '../storage'
 import {
   containsActiveContent,
@@ -144,6 +144,17 @@ const IntakeInputSchema = z.object({
    * someone decided on, not something intake should infer from a checksum.
    */
   replacePrevious: z.boolean().default(false),
+  /**
+   * Which admin path these bytes arrived on. It selects the size ceiling and
+   * nothing else — every other rule below is identical for both paths, which is
+   * the point: a report that went to storage directly is not a second kind of
+   * report.
+   *
+   * The caller states the path, never the limit. Both paths are authenticated
+   * operator paths, so which one is running is a fact the server knows; a
+   * caller-supplied limit would be a caller-supplied permission.
+   */
+  origin: z.enum(['request_body', 'direct_upload']).default('request_body'),
   actorId: z.string().uuid(),
   actorEmail: z.string().email().max(320),
 })
@@ -170,6 +181,7 @@ export type IntakeInput = {
   notes?: string | null
   complete: boolean
   replacePrevious?: boolean
+  origin?: 'request_body' | 'direct_upload'
   actorId: string
   actorEmail: string
   /** The exact bytes the operator submitted. Stored unmodified. */
@@ -571,13 +583,18 @@ export async function intakeResearchReport(input: IntakeInput): Promise<IntakeOu
   if (body.byteLength === 0) {
     throw new IntakeError('invalid_input', 'The report is empty.')
   }
-  const limit = maxReportBytes()
+  const direct = value.origin === 'direct_upload'
+  const limit = direct ? maxDirectUploadReportBytes() : maxReportBytes()
   if (body.byteLength > limit) {
     throw new IntakeError(
       'too_large',
-      `The report is ${body.byteLength} bytes, over the ${limit}-byte cap for a ` +
-        'submission that travels through the request body. Direct-to-storage upload ' +
-        'for large reports is not built yet.',
+      direct
+        ? `The report is ${body.byteLength} bytes, over the ${limit}-byte cap for a ` +
+          'direct-to-storage upload. A Deep Research export this large is more likely ' +
+          'the wrong file than a report.'
+        : `The report is ${body.byteLength} bytes, over the ${limit}-byte cap for a ` +
+          'submission that travels through the request body. Use the direct-to-storage ' +
+          'upload for a report this size.',
     )
   }
 

@@ -43,7 +43,7 @@ export const MAX_OWNER_ALERT_ATTEMPTS = 5
  * than the adapter's own 10s timeout plus its two retries, so a live send is
  * never stolen from itself.
  */
-const OWNER_ALERT_LEASE_SECONDS = 300
+export const OWNER_ALERT_LEASE_SECONDS = 300
 
 /** Provider errors are operator diagnostics, and are bounded before storage. */
 const MAX_STORED_ERROR_CHARS = 2000
@@ -83,6 +83,40 @@ type ClaimedRow = {
 }
 
 /**
+ * The one definition of "this row may still be acted on".
+ *
+ * Written once and shared, because the module has two entry points that decide
+ * whether to write to a row — the claim, and the no-owner-address write — and
+ * the moment those two carry different predicates a deployment setting starts
+ * deciding what a row means. `OWNER_ALERT_EMAIL` may decide whether an alert can
+ * be SENT. It may not decide whether a request counts as already announced.
+ *
+ * Three things make a row untouchable, and each is here rather than in
+ * JavaScript so that the database, not a race between a read and a write, is
+ * what enforces them:
+ *
+ *   - `intent` — a voice consultation shares this table and was never owed an
+ *     alert; its 'not_requested' default exists to say so.
+ *   - `'sent'` — a delivery the provider confirmed is final in one direction.
+ *     Nothing in this module may write over it.
+ *   - a LIVE lease — an attempt currently in flight owns the row until its
+ *     lease expires. An expired lease is claimable, which is what stops a
+ *     process killed mid-send from deadlocking the row forever.
+ *
+ * The attempt bound is here too, so a row that has spent all five attempts is
+ * reported as exhausted rather than quietly restamped with a different state.
+ *
+ * `$1` is the id, `$2` the attempt bound, `$3` the lease window, in every
+ * statement that uses this.
+ */
+const CLAIMABLE_ROW = `AND intent = 'implementation_assistance'
+      AND owner_alert_state <> 'sent'
+      AND owner_alert_attempts < $2
+      AND (owner_alert_state <> 'sending'
+           OR owner_alert_last_attempt_at IS NULL
+           OR owner_alert_last_attempt_at < now() - make_interval(secs => $3::double precision))`
+
+/**
  * Claims the alert and moves the row in-flight in ONE statement.
  *
  * This is the whole concurrency design. A caller that read the state and then
@@ -94,10 +128,6 @@ type ClaimedRow = {
  * The attempt counter is incremented HERE rather than after the send returns,
  * for the same reason the lease exists: an attempt that never comes back must
  * still have cost something.
- *
- * `intent = 'implementation_assistance'` is part of the predicate, not a check
- * performed afterwards, so this can never claim — or mail an alert about — a
- * voice consultation row sharing the table.
  */
 const CLAIM_ALERT = `UPDATE consultation_requests
       SET owner_alert_state = 'sending',
@@ -105,14 +135,30 @@ const CLAIM_ALERT = `UPDATE consultation_requests
           owner_alert_last_attempt_at = now(),
           updated_at = now()
     WHERE id = $1
-      AND intent = 'implementation_assistance'
-      AND owner_alert_state <> 'sent'
-      AND owner_alert_attempts < $2
-      AND (owner_alert_state <> 'sending'
-           OR owner_alert_last_attempt_at IS NULL
-           OR owner_alert_last_attempt_at < now() - make_interval(secs => $3::double precision))
+      ${CLAIMABLE_ROW}
   RETURNING id, email, notes, contact_consent_version, contact_consent_at,
             created_at, owner_alert_attempts`
+
+/**
+ * Whether an attempt still owns this row — the same window the claim honours.
+ *
+ * Exported so a screen can answer "is something happening right now?" with the
+ * rule the SQL uses rather than with a second, drifting copy of it. A 'sending'
+ * row whose lease has expired is claimable, so it is NOT in flight: offering a
+ * retry there is correct, and refusing one would strand a request whose process
+ * died mid-send.
+ *
+ * A null timestamp reads as expired for the same reason `CLAIMABLE_ROW` treats
+ * it that way: a claim that left no time behind cannot be shown to still hold.
+ */
+export function ownerAlertAttemptIsLive(
+  state: OwnerAlertState,
+  lastAttemptAt: Date | null,
+  now: Date = new Date(),
+): boolean {
+  if (state !== 'sending' || !lastAttemptAt) return false
+  return lastAttemptAt.getTime() > now.getTime() - OWNER_ALERT_LEASE_SECONDS * 1000
+}
 
 function isoOf(value: Date | string | null): string {
   if (!value) return 'unknown'
@@ -185,26 +231,58 @@ const CLAIMED_ATTEMPT_GUARD = `AND intent = 'implementation_assistance'
  *
  * A missing owner address is a configuration fact, not a delivery failure, and
  * burning the bounded attempts on it would mean that fixing the configuration
- * left a request that could no longer be alerted.
+ * left a request that could no longer be alerted. Which is also why this writes
+ * no `owner_alert_last_attempt_at`: no attempt was made, and stamping the
+ * timestamp of one would put a time against an event that did not happen.
  *
- * Runs BEFORE anything has established that the id names a row, which is why it
- * carries the intent predicate and reports whether it matched. Without the
- * predicate it would stamp alert state onto a voice consultation sharing the
- * table — a row that was never owed an alert, whose 'not_requested' default
- * exists to say exactly that. Without the answer, a caller would have to report
- * 'nothing was sent and the request is still waiting' about a request that does
- * not exist, which is the same untrue statement this module exists to prevent.
+ * It carries `CLAIMABLE_ROW` — the SAME predicate the claim carries — for the
+ * reason that predicate exists. Without it, an operator clicking retry on a
+ * request that had already been announced, on a deployment whose owner address
+ * had since been removed or mistyped, would overwrite a provider-confirmed
+ * 'sent' with 'not_configured' and be told "nothing was sent, and the request is
+ * still waiting" about a person who HAD been told. The identical click with an
+ * address configured correctly says the owner has it. Same row, same button,
+ * opposite statements, chosen by an unrelated deployment setting.
+ *
+ * `owner_alert_error` is cleared because this state did not produce it: leaving
+ * a previous attempt's provider error under 'not_configured' makes the row say
+ * two contradictory things about the same alert.
+ *
+ * A zero-row result means the id names nothing, names a voice consultation, or
+ * names a row this call may not touch. It reports that rather than guessing;
+ * the caller answers all three from `explainFromCurrentState`.
  */
 async function recordNothingToSendTo(requestId: string): Promise<boolean> {
   const row = await sqlOne<{ id: string }>(
     `UPDATE consultation_requests
         SET owner_alert_state = 'not_configured',
-            owner_alert_last_attempt_at = now(),
+            owner_alert_error = NULL,
             updated_at = now()
       WHERE id = $1
-        AND intent = 'implementation_assistance'
+        ${CLAIMABLE_ROW}
     RETURNING id`,
-    [requestId],
+    [requestId, MAX_OWNER_ALERT_ATTEMPTS, OWNER_ALERT_LEASE_SECONDS],
+  )
+  return row !== null
+}
+
+/** Records the delivery this attempt made, against the attempt that made it. */
+async function recordSent(
+  requestId: string,
+  emailSendId: string | null,
+  attempt: number,
+): Promise<boolean> {
+  const row = await sqlOne<{ id: string }>(
+    `UPDATE consultation_requests
+        SET owner_alert_state = 'sent',
+            owner_alert_email_send_id = $2,
+            owner_alert_error = NULL,
+            updated_at = now()
+      WHERE id = $1
+        ${CLAIMED_ATTEMPT_GUARD}
+        AND owner_alert_attempts = $3
+    RETURNING id`,
+    [requestId, emailSendId, attempt],
   )
   return row !== null
 }
@@ -220,8 +298,8 @@ async function recordProviderNotConfigured(
   requestId: string,
   emailSendId: string | null,
   attempt: number,
-): Promise<void> {
-  await sql(
+): Promise<boolean> {
+  const row = await sqlOne<{ id: string }>(
     `UPDATE consultation_requests
         SET owner_alert_state = 'not_configured',
             owner_alert_email_send_id = COALESCE($2, owner_alert_email_send_id),
@@ -229,19 +307,100 @@ async function recordProviderNotConfigured(
             updated_at = now()
       WHERE id = $1
         ${CLAIMED_ATTEMPT_GUARD}
-        AND owner_alert_attempts = $3`,
+        AND owner_alert_attempts = $3
+    RETURNING id`,
     [requestId, emailSendId, attempt],
   )
+  return row !== null
+}
+
+/** Records that the provider refused this attempt's message, in its own words. */
+async function recordProviderFailure(
+  requestId: string,
+  emailSendId: string | null,
+  error: string,
+  attempt: number,
+): Promise<boolean> {
+  const row = await sqlOne<{ id: string }>(
+    `UPDATE consultation_requests
+        SET owner_alert_state = 'failed',
+            owner_alert_email_send_id = $2,
+            owner_alert_error = $3,
+            updated_at = now()
+      WHERE id = $1
+        ${CLAIMED_ATTEMPT_GUARD}
+        AND owner_alert_attempts = $4
+    RETURNING id`,
+    [requestId, emailSendId, error.slice(0, MAX_STORED_ERROR_CHARS), attempt],
+  )
+  return row !== null
 }
 
 /**
- * Explains a claim that did not land, by reading the state that refused it.
+ * Records a delivery the provider confirmed, on a row this attempt no longer owns.
  *
- * Order matters: 'sent' and 'sending' describe what the row IS, and are answered
- * before the attempt bound, so a request that has already been announced is
- * never reported as exhausted.
+ * `CLAIMED_ATTEMPT_GUARD` makes an outcome belong to the attempt that produced
+ * it, which is what stops a stalled attempt burying a newer one. But it changes
+ * what happens to a late outcome rather than removing it: the write simply
+ * matches nothing. For a FAILURE that is the correct end of the story — the row
+ * already holds a newer, truer answer. For a delivery the provider CONFIRMED it
+ * is not. The email went out. A row that goes on saying nobody was told, and a
+ * queue that goes on counting the request as unannounced, is precisely the
+ * untrue record this module exists to prevent — the module's own core rule
+ * pointed the wrong way.
+ *
+ * So reconciliation is monotonic and one-directional. `owner_alert_state <>
+ * 'sent'` lives in the WHERE clause rather than in an `if` because that is what
+ * makes "never demote a confirmed delivery" an invariant of the statement
+ * instead of a property of the code path that happened to call it. It may
+ * promote 'failed', 'pending' or a superseding 'sending' to 'sent'; it can
+ * never move anything the other way, and it can never fire twice.
+ *
+ * `owner_alert_attempts` is deliberately untouched: attempts consumed is a fact
+ * about the row, not about this attempt, and rewriting it would either forgive
+ * a spent attempt or charge for one twice. The provider's send id is written
+ * because it names the send that actually succeeded. The stale error is cleared
+ * and the lease is released by the state change itself — and once the row reads
+ * 'sent', every in-flight `CLAIMED_ATTEMPT_GUARD` write requires 'sending' and
+ * can no longer match, so no later stale terminal write can undo this.
  */
-async function explainRefusedClaim(requestId: string): Promise<OwnerAlertOutcome> {
+async function reconcileConfirmedSend(
+  requestId: string,
+  emailSendId: string | null,
+): Promise<boolean> {
+  const row = await sqlOne<{ id: string }>(
+    `UPDATE consultation_requests
+        SET owner_alert_state = 'sent',
+            owner_alert_email_send_id = COALESCE($2, owner_alert_email_send_id),
+            owner_alert_error = NULL,
+            updated_at = now()
+      WHERE id = $1
+        AND intent = 'implementation_assistance'
+        AND owner_alert_state <> 'sent'
+    RETURNING id`,
+    [requestId, emailSendId],
+  )
+  return row !== null
+}
+
+/**
+ * The one place a write that matched nothing is turned into an answer.
+ *
+ * Every statement in this module can legitimately match zero rows, and they all
+ * mean the same thing: the row is not what this call assumed. The claim can be
+ * refused; the no-owner-address write can hit a row it may not touch; a terminal
+ * write can arrive after its attempt lost the lease. Answering each of those
+ * where it happens is how the module ends up with several vocabularies for one
+ * situation and, eventually, with two of them disagreeing. So they all read the
+ * row and report what it actually says — the persisted state is authoritative,
+ * and the caller's expectation is not.
+ *
+ * Order matters. 'sent' and 'sending' describe what the row IS and are answered
+ * before the attempt bound, so a request that has already been announced is
+ * never reported as exhausted. 'sent' is answered first of all, which is what
+ * makes every path here incapable of demoting a confirmed delivery.
+ */
+async function explainFromCurrentState(requestId: string): Promise<OwnerAlertOutcome> {
   const current = await sqlOne<{
     owner_alert_state: OwnerAlertState
     owner_alert_attempts: number
@@ -260,8 +419,11 @@ async function explainRefusedClaim(requestId: string): Promise<OwnerAlertOutcome
     return { ok: false, code: 'attempts_exhausted' }
   }
   if (current.owner_alert_state === 'not_configured') return { ok: false, code: 'not_configured' }
+  // A newer attempt reached the provider and the provider refused it. Saying so
+  // is truer than saying something is in flight when nothing is.
+  if (current.owner_alert_state === 'failed') return { ok: false, code: 'provider_failed' }
 
-  // Claimable state, refused claim: another caller took it between the UPDATE
+  // Claimable state, refused write: another caller took it between the UPDATE
   // and this read. Standing down is correct — that caller is sending.
   return { ok: false, code: 'in_flight' }
 }
@@ -287,12 +449,14 @@ export async function notifyOwnerOfAssistanceRequest(
   try {
     const owner = ownerAlertEmail()
     if (!owner) {
-      // Whether the request exists is a fact about the database; whether an
-      // alert can be sent is a deployment setting. The second may not change
-      // the answer to the first, so an id that names no assistance request is
-      // reported as unknown here exactly as it is when an owner IS configured.
-      const exists = await recordNothingToSendTo(requestId)
-      return exists ? { ok: false, code: 'not_configured' } : { ok: false, code: 'unknown_request' }
+      // What a row IS — announced, in flight, exhausted, or not there at all —
+      // is a fact about the database. Whether an alert can be sent is a
+      // deployment setting. The second may not change the answer to the first,
+      // so this path writes only where a claim could have been won and answers
+      // every other case from exactly the same place the claim path does.
+      const recorded = await recordNothingToSendTo(requestId)
+      if (recorded) return { ok: false, code: 'not_configured' }
+      return await explainFromCurrentState(requestId)
     }
 
     const claimed = await sqlOne<ClaimedRow>(CLAIM_ALERT, [
@@ -300,7 +464,7 @@ export async function notifyOwnerOfAssistanceRequest(
       MAX_OWNER_ALERT_ATTEMPTS,
       OWNER_ALERT_LEASE_SECONDS,
     ])
-    if (!claimed) return await explainRefusedClaim(requestId)
+    if (!claimed) return await explainFromCurrentState(requestId)
 
     const message = buildOwnerAlert(claimed)
     const sent = await sendEmail({
@@ -317,47 +481,37 @@ export async function notifyOwnerOfAssistanceRequest(
     })
 
     if (sent.ok) {
-      await sql(
-        `UPDATE consultation_requests
-            SET owner_alert_state = 'sent',
-                owner_alert_email_send_id = $2,
-                owner_alert_error = NULL,
-                updated_at = now()
-          WHERE id = $1
-            ${CLAIMED_ATTEMPT_GUARD}
-            AND owner_alert_attempts = $3`,
-        [requestId, sent.emailSendId, claimed.owner_alert_attempts],
-      )
       // 'deduped' means this exact attempt's message was already accepted. The
       // owner has it; saying 'sent' again would claim a second notification.
-      return { ok: true, code: sent.code === 'deduped' ? 'already_sent' : 'sent' }
+      const code = sent.code === 'deduped' ? 'already_sent' : 'sent'
+      const owned = await recordSent(requestId, sent.emailSendId, claimed.owner_alert_attempts)
+      if (owned) return { ok: true, code }
+      // The lease was lost while this attempt was sending — but the provider
+      // confirmed the delivery, so the row is the thing that has to move.
+      if (await reconcileConfirmedSend(requestId, sent.emailSendId)) return { ok: true, code }
+      // Nothing to reconcile: the row already reads 'sent', or it is gone.
+      return await explainFromCurrentState(requestId)
     }
 
     if (sent.code === 'not_configured') {
-      await recordProviderNotConfigured(requestId, sent.emailSendId, claimed.owner_alert_attempts)
-      return { ok: false, code: 'not_configured' }
-    }
-
-    await sql(
-      `UPDATE consultation_requests
-          SET owner_alert_state = 'failed',
-              owner_alert_email_send_id = $2,
-              owner_alert_error = $3,
-              updated_at = now()
-        WHERE id = $1
-          ${CLAIMED_ATTEMPT_GUARD}
-          AND owner_alert_attempts = $4`,
-      [
+      const owned = await recordProviderNotConfigured(
         requestId,
         sent.emailSendId,
-        (sent.code === 'rejected' ? `HTTP ${sent.status}: ${sent.error}` : sent.error).slice(
-          0,
-          MAX_STORED_ERROR_CHARS,
-        ),
         claimed.owner_alert_attempts,
-      ],
+      )
+      // A failure that lost its lease has nothing to add: the row already holds
+      // a newer answer, and reporting over it would be the demotion the guard
+      // was added to prevent.
+      return owned ? { ok: false, code: 'not_configured' } : await explainFromCurrentState(requestId)
+    }
+
+    const owned = await recordProviderFailure(
+      requestId,
+      sent.emailSendId,
+      sent.code === 'rejected' ? `HTTP ${sent.status}: ${sent.error}` : sent.error,
+      claimed.owner_alert_attempts,
     )
-    return { ok: false, code: 'provider_failed' }
+    return owned ? { ok: false, code: 'provider_failed' } : await explainFromCurrentState(requestId)
   } catch (error) {
     // Logged in full server-side; the caller learns only that alerting did not
     // complete, so a database credential or a provider hostname cannot travel

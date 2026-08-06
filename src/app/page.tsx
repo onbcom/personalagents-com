@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { TaskChipInput } from '@/components/task-chip-input'
 
 export const metadata: Metadata = {
   title: 'PersonalAgents.com | Evidence-backed personal AI agent research',
@@ -51,25 +52,32 @@ export default function HomePage() {
               Independent · Evidence-backed
             </p>
             <h1 className="mt-5 text-4xl text-white sm:text-5xl lg:text-6xl">
-              Choose a personal AI agent from evidence, not marketing copy.
+              Get one thing off your plate.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-space-300">
-              Personal agent platforms all promise the same things. We record
-              what each one actually documents, keep the receipt, and show you
-              when it was last checked — so a selection decision rests on
-              something you can audit.
+              Tell us what you want handled. We check it against verified
+              platform evidence and point you to what actually fits — or tell
+              you honestly that nothing here fits yet.
             </p>
 
-            <div className="mt-9 flex flex-wrap items-center gap-4">
-              <Link
-                href="/quiz/"
-                className="rounded-full bg-kinetic-400 px-6 py-3 font-medium text-space-950 transition-colors hover:bg-kinetic-300"
+            <form
+              action="/quiz/"
+              method="get"
+              className="mt-9 max-w-xl"
+            >
+              <TaskChipInput />
+              <button
+                type="submit"
+                className="mt-5 rounded-full bg-kinetic-400 px-6 py-3 font-medium text-space-950 transition-colors hover:bg-kinetic-300"
               >
-                Find the right agent
-              </Link>
+                Find what can help
+              </button>
+            </form>
+
+            <div className="mt-6 flex flex-wrap items-center gap-4">
               <Link
                 href="/methodology/"
-                className="rounded-full border border-white/25 px-6 py-3 font-medium text-white transition-colors hover:bg-white/10"
+                className="text-sm font-medium text-white underline underline-offset-4 hover:text-kinetic-300"
               >
                 How we verify
               </Link>

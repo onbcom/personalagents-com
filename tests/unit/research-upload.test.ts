@@ -76,7 +76,11 @@ vi.mock('../../src/lib/research/intake', async () => {
 
 import { IntakeError } from '../../src/lib/research/intake'
 import { DEEP_RESEARCH_PROMPT_VERSION } from '../../src/lib/research/prompt'
-import { maxDirectUploadReportBytes } from '../../src/lib/env'
+import {
+  finalizeGraceSeconds,
+  maxDirectUploadReportBytes,
+  uploadReservationTtlSeconds,
+} from '../../src/lib/env'
 import {
   finalizeReportUpload,
   reserveReportUpload,
@@ -151,7 +155,8 @@ function buildReservationRow(overrides: Record<string, unknown> = {}) {
     state: 'finalizing',
     failure_reason: null,
     report_id: null,
-    expires_at: new Date(Date.now() + 60_000),
+    upload_expires_at: new Date(Date.now() - 30_000),
+    finalize_expires_at: new Date(Date.now() + 60_000),
     created_by: ACTOR_ID,
     ...overrides,
   }
@@ -362,7 +367,9 @@ describe('finalizeReportUpload', () => {
     // This is what makes the reservation single-use: only a still-open,
     // not-yet-expired row can be claimed at all.
     expect(claimSql).toMatch(/state = 'pending'/)
-    expect(claimSql).toMatch(/expires_at > now\(\)/)
+    // The FINALIZE deadline, not the URL's: an upload that used its whole window
+    // must still have somewhere to land.
+    expect(claimSql).toMatch(/finalize_expires_at > now\(\)/)
   })
 
   it.each([
@@ -372,8 +379,10 @@ describe('finalizeReportUpload', () => {
     sqlOneMock.mockResolvedValueOnce(null) // claim finds nothing
     sqlOneMock.mockResolvedValueOnce({
       state,
-      expires_at: new Date(),
+      upload_expires_at: new Date(),
+      finalize_expires_at: new Date(),
       report_id: null,
+      resolved_report_id: null,
       created_by: ACTOR_ID,
     })
 
@@ -404,14 +413,16 @@ describe('finalizeReportUpload', () => {
         claimed = true
         return buildReservationRow()
       }
-      if (/SET state = 'finalized'/.test(sql)) {
+      if (/SET state = \$2/.test(sql)) {
         return { id: RESERVATION_ID }
       }
       // The explanatory read for the loser.
       return {
         state: 'finalizing',
-        expires_at: new Date(Date.now() + 60_000),
+        upload_expires_at: new Date(Date.now() + 60_000),
+        finalize_expires_at: new Date(Date.now() + 60_000),
         report_id: null,
+        resolved_report_id: null,
         created_by: ACTOR_ID,
       }
     })
@@ -544,8 +555,14 @@ describe('finalizeReportUpload', () => {
       actorEmail: ACTOR_EMAIL,
     })
 
-    expect(sqlOneMock.mock.calls[1]?.[0]).toMatch(/SET state = 'finalized'/)
-    expect(sqlOneMock.mock.calls[1]?.[1]).toEqual([RESERVATION_ID, 'report-9'])
+    expect(sqlOneMock.mock.calls[1]?.[1]).toEqual([
+      RESERVATION_ID,
+      'finalized',
+      'create',
+      'report-9',
+      null,
+      null,
+    ])
     expect(outcome.reportId).toBe('report-9')
     expect(outcome.reservationId).toBe(RESERVATION_ID)
   })
@@ -562,7 +579,17 @@ describe('finalizeReportUpload', () => {
 
     expect(outcome.duplicate).toBe(true)
     expect(outcome.reportId).toBe('report-existing')
-    expect(sqlOneMock.mock.calls[1]?.[1]).toEqual([RESERVATION_ID, 'report-existing'])
+    // Defensible on this path and only on this path: intake matched on the
+    // checksum finalize already proved the stored object hashes to, so the bytes
+    // this reservation authorised really are that report's bytes.
+    expect(sqlOneMock.mock.calls[1]?.[1]).toEqual([
+      RESERVATION_ID,
+      'finalized',
+      'duplicate',
+      'report-existing',
+      null,
+      null,
+    ])
   })
 
   it('fails the reservation but propagates the original IntakeError unchanged', async () => {
@@ -722,8 +749,10 @@ describe('finalizeReportUpload ownership', () => {
       .mockResolvedValueOnce(null) // the ownership-scoped claim matches nothing
       .mockResolvedValueOnce({
         state: 'pending',
-        expires_at: new Date(Date.now() + 60_000),
+        upload_expires_at: new Date(Date.now() + 60_000),
+        finalize_expires_at: new Date(Date.now() + 60_000),
         report_id: null,
+        resolved_report_id: null,
         created_by: ACTOR_ID,
       })
 
@@ -799,6 +828,7 @@ describe('finalizeReportUpload bounds and recovery', () => {
     // The settling statement accepts a row the sweep already flipped, provided
     // it names no report — which is exactly why the sweep leaves report_id NULL.
     const settleSql = String(sqlOneMock.mock.calls[1]?.[0])
+    expect(settleSql).toMatch(/SET state = \$2/)
     expect(settleSql).toMatch(/state = 'finalizing'/)
     expect(settleSql).toMatch(/state IN \('failed', 'expired'\) AND report_id IS NULL/)
     expect(settleSql).toMatch(/failure_reason = NULL/)
@@ -853,5 +883,222 @@ describe('sweepUploadReservations', () => {
     expect(String(staleSql)).toContain('reconciled to finalized')
     // And it never names a report, which is what leaves the row recoverable.
     expect(String(staleSql)).not.toMatch(/report_id\s*=/)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// What a reservation is settled AS, per disposition
+// ---------------------------------------------------------------------------
+
+/**
+ * The record has to say the same thing the operator was told.
+ *
+ * Every disposition used to settle 'finalized' with `report_id` set to whatever
+ * intake returned. For `in_flight` that is the PRE-EXISTING report — a report
+ * whose bytes are by definition not this reservation's `declared_sha256`, since
+ * the exact-duplicate rule matches first when they are. So the row asserted that
+ * an upload succeeded which the operator had just been told was discarded, and
+ * "which upload produced report X" answered with two reservations for one
+ * report, one of which contributed no bytes.
+ *
+ * These assertions are deliberately mutation-sensitive about `report_id`: they
+ * pin the exact settle parameters, so pointing a discarded reservation at a
+ * report again fails here rather than passing as "some settle happened".
+ */
+describe('finalizeReportUpload settlement, by disposition', () => {
+  /** The settle statement's bound parameters: [id, state, disposition, reportId, resolvedReportId, discardReason]. */
+  async function settleParams(outcomeOverrides: Record<string, unknown>) {
+    sqlOneMock.mockResolvedValueOnce(buildReservationRow())
+    primeMatchingObject()
+    intakeResearchReportMock.mockResolvedValueOnce(intakeOutcome(outcomeOverrides))
+    sqlOneMock.mockResolvedValueOnce({ id: RESERVATION_ID })
+    await finalizeReportUpload(baseFinalizeInput())
+    return sqlOneMock.mock.calls[1]?.[1] as unknown[]
+  }
+
+  it('settles in_flight as discarded, naming NO report it produced', async () => {
+    const params = await settleParams({
+      reportId: 'report-other',
+      jobId: 'job-other',
+      disposition: 'in_flight',
+      duplicate: true,
+    })
+
+    const [id, state, disposition, reportId, resolvedReportId, discardReason] = params
+    expect(id).toBe(RESERVATION_ID)
+    expect(state).toBe('discarded')
+    expect(disposition).toBe('in_flight')
+    // The defect, stated as an assertion: these bytes did not produce that
+    // report and the row may not say they did.
+    expect(reportId).toBeNull()
+    // The resolution is still recorded — under a name that cannot be misread as
+    // authorship, which is what 0014's `resolved_report_id` exists for.
+    expect(resolvedReportId).toBe('report-other')
+    expect(String(discardReason)).toContain('Nothing was recorded from this upload')
+    // And it is not dressed as a fault: nothing went wrong.
+    expect(String(discardReason)).toContain('Not a failure')
+  })
+
+  it.each([
+    ['exact_duplicate', 'duplicate'],
+    ['create', 'create'],
+    ['replacement', 'replace'],
+    ['quarantine', 'quarantine'],
+  ] as const)(
+    'settles %s as finalized against the report intake returned',
+    async (_name, disposition) => {
+      const params = await settleParams({ reportId: 'report-here', disposition })
+
+      const [, state, recorded, reportId, resolvedReportId, discardReason] = params
+      expect(state).toBe('finalized')
+      expect(recorded).toBe(disposition)
+      expect(reportId).toBe('report-here')
+      // 0014 permits `resolved_report_id` only on a discard, so a finalized row
+      // must leave it (and the discard reason) alone.
+      expect(resolvedReportId).toBeNull()
+      expect(discardReason).toBeNull()
+    },
+  )
+
+  it('records which disposition settled the reservation, on every path', async () => {
+    for (const disposition of ['create', 'duplicate', 'in_flight', 'quarantine', 'replace']) {
+      sqlOneMock.mockReset()
+      intakeResearchReportMock.mockReset()
+      const params = await settleParams({ disposition })
+      // 0014 constrains `disposition` to intake's own five names, so an outcome
+      // this function cannot classify would violate the schema rather than settle
+      // silently.
+      expect(params[2]).toBe(disposition)
+    }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// The upload window and the finalize deadline are not the same instant
+// ---------------------------------------------------------------------------
+
+describe('reserveReportUpload deadlines', () => {
+  it('signs for the upload TTL only, and gives the reservation a longer finalize deadline', async () => {
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
+    presignUploadMock.mockResolvedValueOnce({
+      url: 'https://storage.example/signed',
+      expiresAt: new Date(Date.now() + 900_000),
+      requiredHeaders: {},
+    })
+
+    const reserved = await reserveReportUpload(baseReserveInput())
+
+    // The signature's lifetime is how long the evidence bucket stays writable,
+    // so the grace must not reach it.
+    expect(presignUploadMock).toHaveBeenCalledWith(
+      expect.objectContaining({ expiresInSeconds: uploadReservationTtlSeconds() }),
+    )
+    expect(reserved.finalizeExpiresAt.getTime()).toBe(
+      reserved.uploadExpiresAt.getTime() + finalizeGraceSeconds() * 1000,
+    )
+    expect(reserved.finalizeExpiresAt.getTime()).toBeGreaterThan(
+      reserved.uploadExpiresAt.getTime(),
+    )
+  })
+
+  it('persists both instants on the row, in order', async () => {
+    sqlOneMock.mockResolvedValueOnce(PLATFORM)
+    presignUploadMock.mockResolvedValueOnce({
+      url: 'https://storage.example/signed',
+      expiresAt: new Date(Date.now() + 900_000),
+      requiredHeaders: {},
+    })
+
+    await reserveReportUpload(baseReserveInput())
+
+    const insert = clientQueryMock.mock.calls.find((call) =>
+      String(call[0]).includes('INSERT INTO research_upload_reservations'),
+    )
+    expect(String(insert?.[0])).toContain('upload_expires_at, finalize_expires_at')
+    const params = insert?.[1] as unknown[]
+    const uploadExpiresAt = params[14] as Date
+    const finalizeExpiresAt = params[15] as Date
+    expect(uploadExpiresAt.getTime()).toBeLessThan(finalizeExpiresAt.getTime())
+  })
+})
+
+describe('finalizeReportUpload after the URL has died', () => {
+  it('finalizes a fully uploaded object during the grace, because the bytes are re-verified', async () => {
+    // The reachable case the whole grace exists for: a 32 MB transfer that used
+    // its window. The URL is dead, so the staging object can no longer be
+    // written — and finalize re-derives size, media type and SHA-256 from it and
+    // trusts nothing the client says, so a late finalize is verifying frozen
+    // bytes rather than accepting a late claim.
+    sqlOneMock.mockResolvedValueOnce(
+      buildReservationRow({
+        upload_expires_at: new Date(Date.now() - 120_000),
+        finalize_expires_at: new Date(Date.now() + 120_000),
+      }),
+    )
+    primeMatchingObject()
+    intakeResearchReportMock.mockResolvedValueOnce(intakeOutcome({ reportId: 'report-late' }))
+    sqlOneMock.mockResolvedValueOnce({ id: RESERVATION_ID })
+
+    const outcome = await finalizeReportUpload(baseFinalizeInput())
+
+    expect(outcome.reportId).toBe('report-late')
+    expect(intakeResearchReportMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses once the finalization deadline itself has passed, and says which bound applied', async () => {
+    // The claim's condition is `finalize_expires_at > now()`, so the database
+    // decides this; the read below is only the explanation.
+    sqlOneMock.mockResolvedValueOnce(null)
+    sqlOneMock.mockResolvedValueOnce({
+      state: 'pending',
+      upload_expires_at: new Date('2026-08-06T10:00:00.000Z'),
+      finalize_expires_at: new Date('2026-08-06T10:10:00.000Z'),
+      report_id: null,
+      resolved_report_id: null,
+      created_by: ACTOR_ID,
+    })
+
+    const failure = await finalizeReportUpload(baseFinalizeInput()).catch((error) => error)
+
+    expect(failure).toMatchObject({ code: 'not_claimable' })
+    const message = String((failure as UploadError).message)
+    // Naming only "the reservation expired" would send an operator to the wrong
+    // bound, now that there are two.
+    expect(message).toContain('finalization deadline')
+    expect(message).toContain('2026-08-06T10:00:00.000Z')
+    expect(message).toContain('2026-08-06T10:10:00.000Z')
+    expect(intakeResearchReportMock).not.toHaveBeenCalled()
+  })
+
+  it('explains an already-discarded reservation as settled, not as a failure', async () => {
+    sqlOneMock.mockResolvedValueOnce(null)
+    sqlOneMock.mockResolvedValueOnce({
+      state: 'discarded',
+      upload_expires_at: new Date(),
+      finalize_expires_at: new Date(),
+      report_id: null,
+      resolved_report_id: 'report-other',
+      created_by: ACTOR_ID,
+    })
+
+    const failure = await finalizeReportUpload(baseFinalizeInput()).catch((error) => error)
+
+    expect(failure).toMatchObject({ code: 'not_claimable' })
+    expect(String((failure as UploadError).message)).toContain('discarded the bytes')
+    expect(intakeResearchReportMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('sweepUploadReservations deadlines', () => {
+  it('expires on the finalization deadline, never on the URL expiry', async () => {
+    sqlMock.mockResolvedValue([])
+
+    await sweepUploadReservations()
+
+    const expiredSql = String(sqlMock.mock.calls[0]?.[0])
+    expect(expiredSql).toContain('finalize_expires_at <= now()')
+    // Sweeping on the URL's expiry would re-create the defect from the
+    // housekeeping side: a reservation whose grace is still open is not over.
+    expect(expiredSql).not.toContain('upload_expires_at')
   })
 })

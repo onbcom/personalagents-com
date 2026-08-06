@@ -29,7 +29,9 @@ import {
 } from '@/lib/research/processing'
 import { maxReportBytes } from '@/lib/env'
 
-export type ActionState = { ok: boolean; message: string }
+import type { MessageTone } from '../actions'
+
+export type ActionState = { ok: boolean; message: string; tone?: MessageTone }
 
 /** Extension → content type, for a file whose browser-reported type is unhelpful. */
 const EXTENSION_TYPES: Readonly<Record<string, string>> = {
@@ -99,6 +101,12 @@ function intakeMessage(
     case 'in_flight':
       return {
         ok: true,
+        // The request succeeded and the operator's report did not land, so this
+        // is neither green nor red. Rendering it as success made the colour say
+        // the opposite of the sentence — the same defect in the palette that the
+        // wording below was rewritten to fix, and the same one the reservation
+        // now refuses to record as 'finalized'.
+        tone: 'warning',
         message:
           'Not recorded, and NOT because it duplicated anything: this run still has ' +
           `work outstanding on job ${job}… (report ${report}…), so a second job was not ` +
@@ -109,6 +117,10 @@ function intakeMessage(
     case 'quarantine':
       return {
         ok: true,
+        // Held, not queued — nothing will process this until a person resolves
+        // whose bytes these are. Same reason as above: not a failure, not a
+        // success.
+        tone: 'warning',
         message:
           `Held for identity review as report ${report}… — NOT queued. Job ${job}… was ` +
           'created already cancelled, and nothing will process this report until someone ' +
@@ -261,7 +273,17 @@ export type ReserveState =
       reservationId: string
       url: string
       requiredHeaders: Record<string, string>
-      expiresAt: string
+      /**
+       * When the signed URL stops working — the deadline for the BYTES.
+       *
+       * Two fields, because there are two deadlines and one value cannot state
+       * both. Until an independent review found it, these coincided, and a
+       * transfer that used its whole window arrived at finalize with the
+       * reservation already dead.
+       */
+      uploadExpiresAt: string
+      /** When the reservation stops being claimable — the deadline for FINALIZING. */
+      finalizeExpiresAt: string
     }
   | { ok: false; message: string }
 
@@ -309,7 +331,8 @@ export async function reserveReportUploadAction(form: FormData): Promise<Reserve
       reservationId: outcome.reservationId,
       url: outcome.url,
       requiredHeaders: outcome.requiredHeaders,
-      expiresAt: outcome.expiresAt.toISOString(),
+      uploadExpiresAt: outcome.uploadExpiresAt.toISOString(),
+      finalizeExpiresAt: outcome.finalizeExpiresAt.toISOString(),
     }
   } catch (error) {
     console.error('[admin research reserve]', error)

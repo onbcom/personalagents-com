@@ -19,6 +19,13 @@
 import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { finalizeReportUploadAction, reserveReportUploadAction } from '../actions'
+import type { MessageTone } from '../../actions'
+
+const TONE_CLASS: Record<MessageTone, string> = {
+  success: 'text-kinetic-700',
+  warning: 'text-amber-700',
+  error: 'text-red-700',
+}
 
 /**
  * `Content-Length` is a forbidden header name: `fetch` silently drops any
@@ -91,7 +98,7 @@ export function DirectUpload({
 }) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [message, setMessage] = useState('')
-  const [ok, setOk] = useState(false)
+  const [tone, setTone] = useState<MessageTone>('error')
   const [file, setFile] = useState<File | null>(null)
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -101,7 +108,7 @@ export function DirectUpload({
   }
 
   function fail(text: string) {
-    setOk(false)
+    setTone('error')
     setMessage(text)
     setPhase('error')
   }
@@ -154,6 +161,23 @@ export function DirectUpload({
       }
 
       // --- Upload straight to the bucket. ------------------------------------
+      //
+      // The URL and the reservation now have different deadlines, and this is
+      // the one that governs the PUT. Checked before a byte is sent because a
+      // transfer into a dead URL costs the operator the whole upload and leaves
+      // a staging object the server cannot finalize and this application cannot
+      // delete. The server does not need this check — it is the reserve step
+      // that decides — but the operator does.
+      const uploadDeadline = Date.parse(reserved.uploadExpiresAt)
+      if (Number.isFinite(uploadDeadline) && Date.now() >= uploadDeadline) {
+        fail(
+          'The signed upload window closed before the transfer started, so nothing was ' +
+            'sent. Nothing was recorded. Upload again — a fresh reservation is signed each ' +
+            'time.',
+        )
+        return
+      }
+
       setPhase('uploading')
       const headers: Record<string, string> = {}
       for (const [name, value] of Object.entries(reserved.requiredHeaders)) {
@@ -192,7 +216,9 @@ export function DirectUpload({
       finalizeForm.set('reservationId', reserved.reservationId)
       const result = await finalizeReportUploadAction({ ok: false, message: '' }, finalizeForm)
 
-      setOk(result.ok)
+      // The server's own tone, not one derived from `ok`: an intake that
+      // succeeded and discarded the bytes is `ok: true` and is not a success.
+      setTone(result.tone ?? (result.ok ? 'success' : 'error'))
       setMessage(result.message)
       setPhase(result.ok ? 'done' : 'error')
     } catch (error) {
@@ -320,7 +346,7 @@ export function DirectUpload({
       {message ? (
         <p
           role="status"
-          className={`whitespace-pre-wrap text-sm ${ok ? 'text-kinetic-700' : 'text-red-700'}`}
+          className={`whitespace-pre-wrap text-sm ${TONE_CLASS[tone]}`}
         >
           {message}
         </p>

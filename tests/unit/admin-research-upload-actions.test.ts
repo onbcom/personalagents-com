@@ -91,6 +91,20 @@ function finalizeForm(): FormData {
   return form
 }
 
+function reserveForm(): FormData {
+  const form = new FormData()
+  form.set('platformId', PLATFORM_ID)
+  form.set('researchRunId', RUN_ID)
+  form.set('promptVersion', 'v1')
+  form.set('reportDate', '2026-08-06')
+  form.set('mode', 'hermes_job')
+  form.set('contentType', 'text/markdown')
+  form.set('byteSize', '1024')
+  form.set('sha256', 'd'.repeat(64))
+  form.set('complete', 'on')
+  return form
+}
+
 function pasteForm(): FormData {
   const form = new FormData()
   form.set('platformId', PLATFORM_ID)
@@ -128,6 +142,10 @@ describe('finalizeReportUploadAction messages', () => {
     expect(state.message).toContain('discarded')
     // The accurate explanation intake produced reaches the operator.
     expect(state.message).toContain('was not queued a second time')
+    // And the colour has to agree with the sentence. `ok` says the request went
+    // through; it does not say the operator's report landed, and rendering this
+    // green told them the opposite of what it says.
+    expect(state.tone).toBe('warning')
   })
 
   it('reports quarantine as held for review, and never as queued', async () => {
@@ -145,6 +163,7 @@ describe('finalizeReportUploadAction messages', () => {
     expect(state.message).toContain('Held for identity review')
     expect(state.message).toContain('NOT queued')
     expect(state.message).toContain('already cancelled')
+    expect(state.tone).toBe('warning')
     expect(state.message).toContain('different research run')
     expect(state.message).toContain('First seen on report')
     // The old message claimed the opposite.
@@ -172,6 +191,34 @@ describe('finalizeReportUploadAction messages', () => {
     // Nothing on this path extracts, approves, or publishes, and the message
     // must not imply otherwise.
     expect(state.message).toContain('no claim exists yet')
+    // A real success stays a real success: the warning tone is for the two
+    // dispositions where the operator's submission did not land, not a blanket
+    // downgrade of every message.
+    expect(state.tone ?? 'success').toBe('success')
+  })
+
+  it('states the upload window and the finalization deadline as two different promises', async () => {
+    const uploadExpiresAt = new Date('2026-08-06T10:00:00.000Z')
+    const finalizeExpiresAt = new Date('2026-08-06T10:10:00.000Z')
+    mocks.reserveReportUpload.mockResolvedValue({
+      reservationId: RESERVATION_ID,
+      storageKey: 'uploads/2026/08/staged.md',
+      url: 'https://storage.example/signed',
+      requiredHeaders: {},
+      uploadExpiresAt,
+      finalizeExpiresAt,
+      contentType: 'text/markdown',
+    })
+
+    const state = await reserveReportUploadAction(reserveForm())
+
+    expect(state.ok).toBe(true)
+    if (!state.ok) return
+    // One value cannot honestly state both, which is exactly the defect that
+    // discarded a completed 32 MB upload.
+    expect(state.uploadExpiresAt).toBe(uploadExpiresAt.toISOString())
+    expect(state.finalizeExpiresAt).toBe(finalizeExpiresAt.toISOString())
+    expect(Date.parse(state.finalizeExpiresAt)).toBeGreaterThan(Date.parse(state.uploadExpiresAt))
   })
 
   it('surfaces a not_owner refusal without recording anything', async () => {

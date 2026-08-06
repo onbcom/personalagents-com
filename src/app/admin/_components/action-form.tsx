@@ -8,9 +8,22 @@
  */
 import { useActionState } from 'react'
 import type { ReactNode } from 'react'
-import type { ActionState } from '../actions'
+import type { ActionState, MessageTone } from '../actions'
 
 const INITIAL: ActionState = { ok: false, message: '' }
+
+const TONE_CLASS: Record<MessageTone, string> = {
+  success: 'text-kinetic-700',
+  // Amber, not red: nothing broke. The request was handled and the operator's
+  // submission did not land, which is a different thing from a failure and must
+  // not be dressed as one.
+  warning: 'text-amber-700',
+  error: 'text-red-700',
+}
+
+function toneOf(state: ActionState): MessageTone {
+  return state.tone ?? (state.ok ? 'success' : 'error')
+}
 
 export function ActionForm({
   action,
@@ -43,9 +56,7 @@ export function ActionForm({
       {state.message ? (
         <p
           role="status"
-          className={`whitespace-pre-wrap text-sm ${
-            state.ok ? 'text-kinetic-700' : 'text-red-700'
-          }`}
+          className={`whitespace-pre-wrap text-sm ${TONE_CLASS[toneOf(state)]}`}
         >
           {state.message}
         </p>

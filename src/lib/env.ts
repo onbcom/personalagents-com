@@ -180,23 +180,48 @@ export function maxDirectUploadReportBytes(): number {
 }
 
 /**
- * How long a signed upload reservation stays claimable.
+ * How long the signed upload URL works — the window the BYTES have to arrive in.
  *
- * Capped at the storage adapter's own 900-second presigned-upload maximum: a
- * reservation outliving the URL it was issued with would be a reservation that
- * can never be finalized honestly, and one outliving nothing is a standing
- * credential. 15 minutes is enough for a 32 MB upload on a slow connection.
+ * Capped at the storage adapter's own 900-second presigned-upload maximum. A URL
+ * that outlived nothing would be a standing write credential against the
+ * evidence bucket; 15 minutes is enough for a 32 MB upload on a slow connection.
+ *
+ * This is not the deadline for finalizing. That is this plus
+ * `finalizeGraceSeconds()`, and the two are separate on purpose — see below.
  */
 export function uploadReservationTtlSeconds(): number {
   return Math.min(intEnv('UPLOAD_RESERVATION_TTL_SECONDS', 900), 900)
 }
 
 /**
- * How long a finalize may be in flight before the sweep calls it dead.
+ * How long a reservation stays claimable AFTER its upload URL has died.
  *
- * A reservation stuck in 'finalizing' is fail-closed already — no other
- * finalize can claim it, so nothing is created — but it is also unreadable as
- * an outcome. This bound turns it into a stated failure someone can see.
+ * Without this, the two instants coincided and an upload that used its whole
+ * window — the large slow transfer this path exists for — reached finalize with
+ * the reservation already expired, and correct, complete bytes sitting in the
+ * bucket were refused.
+ *
+ * Extending the claim past the URL costs nothing in trust: `finalizeReportUpload`
+ * re-derives size, media type and SHA-256 from the stored object and trusts
+ * nothing the client sends, and once the URL is dead the staging key cannot be
+ * written again — so a late finalize is verifying frozen bytes. What the grace
+ * must NOT be is generous: the reservation still counts against the operator's
+ * open-credential cap until it settles, so this is a small bound, not a spare
+ * afternoon.
+ */
+export function finalizeGraceSeconds(): number {
+  return Math.min(intEnv('UPLOAD_FINALIZE_GRACE_SECONDS', 600), 3600)
+}
+
+/**
+ * How long a finalize may run before the sweep records that it has not reported back.
+ *
+ * A reservation stuck in 'finalizing' is fail-closed already — no other finalize
+ * can claim it, so nothing is created — but it is also unreadable as an outcome.
+ * This bound is what lets the sweep close it. Note what the sweep does NOT do
+ * with this number: it cannot abort a running finalize, so it cannot know that a
+ * slow one is dead, and it states a hedge rather than a diagnosis. A finalize
+ * that commits afterwards reconciles the row.
  */
 export function finalizeStaleSeconds(): number {
   return Math.min(intEnv('UPLOAD_FINALIZE_STALE_SECONDS', 900), 3600)

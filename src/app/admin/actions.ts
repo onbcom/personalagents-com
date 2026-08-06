@@ -37,7 +37,20 @@ import {
   publishConfirmationTarget,
 } from '@/lib/profile/publish-review'
 
-export type ActionState = { ok: boolean; message: string }
+/**
+ * How a result should READ, when `ok` alone would misreport it.
+ *
+ * `ok` answers "did the request go through", which is not the same question as
+ * "did what the operator submitted get recorded". An intake that succeeds and
+ * discards the bytes is `ok: true` and is not a success; rendering it green
+ * makes the colour contradict the sentence beside it. 'warning' is for exactly
+ * that — the system did its job and the submission did not land.
+ *
+ * Omitted means the original behaviour: green on `ok`, red otherwise.
+ */
+export type MessageTone = 'success' | 'warning' | 'error'
+
+export type ActionState = { ok: boolean; message: string; tone?: MessageTone }
 
 const Uuid = z.string().uuid()
 const Reason = z.string().trim().min(3).max(2000)

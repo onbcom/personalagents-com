@@ -27,6 +27,17 @@
  *   4. Finalize is single-use and claimed by a conditional UPDATE, so two
  *      concurrent finalizes cannot both proceed.
  *
+ * Two deadlines, not one, and the difference matters. `upload_expires_at` is
+ * when the signed URL stops working; `finalize_expires_at` is that plus a
+ * bounded grace, and it is what the claim, the per-operator cap and the sweep
+ * all use. They were one instant until an independent review pointed out the
+ * consequence: an upload that used its whole window — the large slow transfer
+ * this path exists for — reached finalize with the row already expired, and
+ * correct, complete bytes were refused and stranded. Letting the claim outlive
+ * the URL costs nothing in trust, because point 3 above holds regardless of when
+ * finalize runs, and once the URL is dead the staging key cannot be written
+ * again — so a late finalize is verifying frozen bytes.
+ *
  * What this module deliberately does NOT do: decide anything. Once the bytes
  * are proven to be what was reserved, they go into `intakeResearchReport()` —
  * the same function the paste path calls — so the four identity rules of §8.3
@@ -68,6 +79,7 @@ import { z } from 'zod'
 import { sql, sqlOne, transaction } from '../db'
 import {
   directUploadReady,
+  finalizeGraceSeconds,
   finalizeStaleSeconds,
   maxActiveReservationsPerOperator,
   maxDirectUploadReportBytes,
@@ -214,7 +226,18 @@ export interface ReservedUpload {
   url: string
   /** Headers the PUT must send for the signature to validate. */
   requiredHeaders: Record<string, string>
-  expiresAt: Date
+  /**
+   * When the signed URL stops working. The bytes have to be in the bucket by
+   * this instant; after it, no write to the staging key is possible.
+   */
+  uploadExpiresAt: Date
+  /**
+   * When the reservation stops being claimable. Later than `uploadExpiresAt` by
+   * a bounded grace, so an upload that used its whole window still has somewhere
+   * to land. Named separately because these are two different promises to the
+   * operator and one value cannot honestly make both.
+   */
+  finalizeExpiresAt: Date
   /** The normalized media type the report will be recorded under. */
   contentType: string
 }
@@ -257,7 +280,10 @@ interface ReservationRow {
   state: string
   failure_reason: string | null
   report_id: string | null
-  expires_at: Date
+  /** When the signed URL died. Read for messages only — never a claim condition. */
+  upload_expires_at: Date
+  /** The deadline the claim, the cap and the sweep all use. */
+  finalize_expires_at: Date
   created_by: string | null
   /**
    * `report_date` rendered by Postgres, not by JavaScript.
@@ -369,11 +395,17 @@ export async function reserveReportUpload(input: ReserveUploadInput): Promise<Re
   const ttlSeconds = uploadReservationTtlSeconds()
   const storageKey = buildStagingKey(now, extension)
 
-  // The row's own expiry is computed here rather than taken from the signature,
-  // so it lands a moment BEFORE the URL's. A reservation that outlived its URL
-  // could never be finalized honestly; one that expires first merely leaves an
-  // orphaned staging object, which the bucket's lifecycle rule removes.
-  const expiresAt = new Date(now.getTime() + ttlSeconds * 1000)
+  // Two instants, because they are two different promises. The URL's lifetime
+  // bounds how long a write credential against the evidence bucket exists; the
+  // reservation's lifetime bounds how long this row may still be settled. Tying
+  // them together — which this did until an independent review found the
+  // consequence — refuses an upload that used its whole window and strands bytes
+  // that are correct, complete, and already verifiable. Finalize re-derives every
+  // fact from the stored object, and after `uploadExpiresAt` that object can no
+  // longer be written, so the grace verifies frozen bytes rather than trusting
+  // anything new.
+  const uploadExpiresAt = new Date(now.getTime() + ttlSeconds * 1000)
+  const finalizeExpiresAt = new Date(uploadExpiresAt.getTime() + finalizeGraceSeconds() * 1000)
 
   // Housekeeping on a real code path. The sweep has no scheduler on this
   // platform, and a lifecycle documented in three places and executed nowhere
@@ -402,7 +434,7 @@ export async function reserveReportUpload(input: ReserveUploadInput): Promise<Re
     const counted = await client.query<{ active: string; recent: string }>(
       `SELECT
          count(*) FILTER (
-           WHERE state IN ('pending', 'finalizing') AND expires_at > now()
+           WHERE state IN ('pending', 'finalizing') AND finalize_expires_at > now()
          ) AS active,
          count(*) FILTER (
            WHERE created_at > now() - ($2::int * interval '1 second')
@@ -435,9 +467,9 @@ export async function reserveReportUpload(input: ReserveUploadInput): Promise<Re
       `INSERT INTO research_upload_reservations
          (storage_key, platform_id, research_run_id, prompt_version, report_date,
           processing_mode, content_type, byte_size, declared_sha256, original_filename,
-          reference_url, operator_citation_urls, notes, replace_previous, expires_at,
-          created_by)
-       VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15, $16)
+          reference_url, operator_citation_urls, notes, replace_previous,
+          upload_expires_at, finalize_expires_at, created_by)
+       VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15, $16, $17)
        RETURNING id`,
       [
         storageKey,
@@ -454,7 +486,8 @@ export async function reserveReportUpload(input: ReserveUploadInput): Promise<Re
         JSON.stringify(value.operatorCitationUrls),
         value.notes ?? null,
         value.replacePrevious,
-        expiresAt,
+        uploadExpiresAt,
+        finalizeExpiresAt,
         value.actorId,
       ],
     )
@@ -467,6 +500,10 @@ export async function reserveReportUpload(input: ReserveUploadInput): Promise<Re
 
   let signed
   try {
+    // The URL's TTL is the UPLOAD window only. The finalize grace is a property
+    // of the row, never of the signature: extending the signature would extend
+    // how long the bucket is writable, which is the opposite of what the grace
+    // is for.
     signed = await getReportStorage().presignUpload({
       key: storageKey,
       contentType,
@@ -492,7 +529,8 @@ export async function reserveReportUpload(input: ReserveUploadInput): Promise<Re
     storageKey,
     url: signed.url,
     requiredHeaders: signed.requiredHeaders,
-    expiresAt,
+    uploadExpiresAt,
+    finalizeExpiresAt,
     contentType,
   }
 }
@@ -549,7 +587,8 @@ export async function finalizeReportUpload(
   const claimed = await sqlOne<ReservationRow>(
     `UPDATE research_upload_reservations
         SET state = 'finalizing', finalize_started_at = now(), updated_at = now()
-      WHERE id = $1 AND created_by = $2 AND state = 'pending' AND expires_at > now()
+      WHERE id = $1 AND created_by = $2 AND state = 'pending'
+        AND finalize_expires_at > now()
       RETURNING ${RESERVATION_COLUMNS}`,
     [reservationId, actorId],
   )
@@ -712,33 +751,52 @@ export async function finalizeReportUpload(
 
     // --- 4. Settle, or reconcile. ------------------------------------------
     //
-    // The report now exists. So this statement's job is no longer "close a
+    // Intake has decided. So this statement's job is no longer "close a
     // finalizing row" — it is "make this row say what is true", from whatever
     // state it is in. A sweep may have flipped it to 'failed' while intake was
     // running (the sweep cannot abort a live finalize; it can only guess that
     // one is dead). Reconciling out of that guess is exactly the recovery the
     // sweep's hedged wording promises, and it is why the sweep never sets a
     // report_id: a row it settled is recognisable here as recoverable.
+    //
+    // WHICH truth depends on the disposition, and that is the whole point of
+    // `settlementFor` — see it for why 'finalized' is not always the honest
+    // answer.
+    const settlement = settlementFor(outcome)
     const settled = await sqlOne<{ id: string }>(
       `UPDATE research_upload_reservations
-          SET state = 'finalized',
-              report_id = $2,
+          SET state = $2,
+              disposition = $3,
+              report_id = $4,
+              resolved_report_id = $5,
+              discard_reason = $6,
               failure_reason = NULL,
               settled_at = now(),
               updated_at = now()
         WHERE id = $1
           AND (state = 'finalizing' OR (state IN ('failed', 'expired') AND report_id IS NULL))
         RETURNING id`,
-      [reservationId, outcome.reportId],
+      [
+        reservationId,
+        settlement.state,
+        outcome.disposition,
+        settlement.reportId,
+        settlement.resolvedReportId,
+        settlement.discardReason,
+      ],
     )
     if (!settled) {
       // Only reachable when the row already names a report — nothing to fix,
-      // and nothing that may be overwritten. The report is safe either way; say
-      // so rather than implying the bytes were lost.
+      // and nothing that may be overwritten. Whatever intake decided stands
+      // either way; say so rather than implying the bytes were lost.
       throw new UploadError(
         'commit_failed',
-        `The report was recorded as ${outcome.reportId.slice(0, 8)}…, but the upload ` +
-          'reservation could not be closed. Do not re-upload — check the report first.',
+        (settlement.state === 'discarded'
+          ? 'These bytes were discarded by intake and nothing new was recorded, but the ' +
+            'upload reservation could not be closed. '
+          : `The report was recorded as ${outcome.reportId.slice(0, 8)}…, but the upload ` +
+            'reservation could not be closed. ') +
+          'Do not re-upload — check the run first.',
       )
     }
 
@@ -756,6 +814,60 @@ export async function finalizeReportUpload(
       await settleFailure(reservationId, failureReasonFor(error))
     }
     throw error
+  }
+}
+
+interface Settlement {
+  state: 'finalized' | 'discarded'
+  /** The report THIS upload produced. NULL unless it produced one. */
+  reportId: string | null
+  /** The report these bytes resolved to without producing it. */
+  resolvedReportId: string | null
+  discardReason: string | null
+}
+
+/**
+ * How this reservation ends, given what intake decided.
+ *
+ * 'finalized' is not always the honest answer, and settling every disposition
+ * that way — which this used to do — wrote a row that contradicted the message
+ * the same code had just shown the operator:
+ *
+ *   * `in_flight` means the run already had work outstanding, so these bytes
+ *     were NOT queued and were discarded, and intake returned the PRE-EXISTING
+ *     report. That report's bytes are by definition not this reservation's
+ *     `declared_sha256` — the exact-duplicate rule matches first when they are —
+ *     so pointing `report_id` at it claimed this upload produced a report it did
+ *     not, and made "which upload produced report X" answer with two
+ *     reservations, one of which contributed nothing. It settles 'discarded',
+ *     naming no report it produced and keeping the resolution under a name that
+ *     cannot be misread.
+ *   * `duplicate` may finalize against that same report, because there the
+ *     bytes really are identical: intake matched on the checksum this function
+ *     already proved the stored object hashes to.
+ *   * `create`, `replace` and `quarantine` finalize against the report intake
+ *     actually created — including quarantine, where the report exists and is
+ *     held for identity review rather than not existing.
+ */
+function settlementFor(outcome: IntakeOutcome): Settlement {
+  if (outcome.disposition === 'in_flight') {
+    return {
+      state: 'discarded',
+      reportId: null,
+      resolvedReportId: outcome.reportId,
+      discardReason:
+        'Nothing was recorded from this upload: the run still had work outstanding on job ' +
+        `${outcome.jobId.slice(0, 8)}…, so intake returned the report already on file ` +
+        `(${outcome.reportId.slice(0, 8)}…) instead of queuing a second one. These bytes ` +
+        'were different from that report\'s and were discarded. Not a failure — the upload ' +
+        'itself was verified against everything it declared.',
+    }
+  }
+  return {
+    state: 'finalized',
+    reportId: outcome.reportId,
+    resolvedReportId: null,
+    discardReason: null,
   }
 }
 
@@ -797,11 +909,15 @@ async function settleFailure(reservationId: string, reason: string): Promise<voi
 async function unclaimableError(reservationId: string, actorId: string): Promise<UploadError> {
   const row = await sqlOne<{
     state: string
-    expires_at: Date
+    upload_expires_at: Date
+    finalize_expires_at: Date
     report_id: string | null
+    resolved_report_id: string | null
     created_by: string | null
   }>(
-    'SELECT state, expires_at, report_id, created_by FROM research_upload_reservations WHERE id = $1',
+    `SELECT state, upload_expires_at, finalize_expires_at, report_id, resolved_report_id,
+            created_by
+       FROM research_upload_reservations WHERE id = $1`,
     [reservationId],
   )
 
@@ -836,25 +952,43 @@ async function unclaimableError(reservationId: string, actorId: string): Promise
         'This upload is already being finalized. Wait for it to settle rather than ' +
           'starting it again.',
       )
+    case 'discarded':
+      return new UploadError(
+        'not_claimable',
+        'This upload was already settled: intake discarded the bytes' +
+          (row.resolved_report_id
+            ? ` because the run already had report ${row.resolved_report_id.slice(0, 8)}… on file`
+            : '') +
+          '. Nothing was recorded then and nothing is recorded now.',
+      )
     case 'failed':
       return new UploadError(
         'not_claimable',
         'This upload already failed and cannot be retried. Reserve a new upload.',
       )
     case 'expired':
-      return new UploadError(
-        'not_claimable',
-        'This upload reservation expired before it was finalized. Reserve a new upload ' +
-          'and send the file again.',
-      )
     default:
-      // Still pending, so the expiry is what the UPDATE rejected on.
+      // 'expired' is the sweep's verdict; the default is a still-'pending' row
+      // the UPDATE rejected on `finalize_expires_at`. Both are the same fact to
+      // the operator, and both name the deadline that actually applied — which
+      // is NOT the one the signed URL had, so saying "the reservation expired"
+      // without that distinction would send someone looking at the wrong bound.
       return new UploadError(
         'not_claimable',
-        'This upload reservation expired before it was finalized. Reserve a new upload ' +
-          'and send the file again.',
+        'This upload reservation passed its finalization deadline before it was ' +
+          `finalized. The signed URL stopped working at ${isoOrUnknown(row.upload_expires_at)} ` +
+          `and the reservation could still have been finalized until ` +
+          `${isoOrUnknown(row.finalize_expires_at)}. Reserve a new upload and send the ` +
+          'file again.',
       )
   }
+}
+
+/** A timestamp for an operator-facing sentence, without inventing one that is absent. */
+function isoOrUnknown(value: Date | string | null | undefined): string {
+  if (!value) return '(not recorded)'
+  const date = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(date.getTime()) ? '(not recorded)' : date.toISOString()
 }
 
 // ---------------------------------------------------------------------------
@@ -899,13 +1033,17 @@ export interface SweepOutcome {
 const SWEEP_BATCH = 200
 
 export async function sweepUploadReservations(): Promise<SweepOutcome> {
+  // On `finalize_expires_at`, not `upload_expires_at`. A row whose signed URL has
+  // died but whose finalize grace is still open is not over — expiring it here
+  // would re-create, from the housekeeping side, exactly the defect the two
+  // columns exist to fix.
   const expired = await sql<{ id: string }>(
     `UPDATE research_upload_reservations
         SET state = 'expired', settled_at = now(), updated_at = now()
       WHERE id IN (
         SELECT id FROM research_upload_reservations
-         WHERE state = 'pending' AND expires_at <= now()
-         ORDER BY expires_at
+         WHERE state = 'pending' AND finalize_expires_at <= now()
+         ORDER BY finalize_expires_at
          LIMIT ${SWEEP_BATCH}
       )
       RETURNING id`,

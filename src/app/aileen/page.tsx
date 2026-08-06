@@ -1,32 +1,14 @@
 import type { Metadata } from 'next'
 import { PageHeader } from '@/components/page-header'
-import { joinAileenLaunchListAction } from './actions'
 
 export const metadata: Metadata = {
   title: 'Meet Aileen, our AI voice guide | PersonalAgents.com',
   description:
-    'Aileen is the PersonalAgents.com AI voice guide, built to help you explain what you want handled and understand your practical options. Not live yet — join the launch list.',
+    'Aileen is the PersonalAgents.com AI voice guide, built to help you explain what you want handled and understand your practical options. Not live yet — no sign-up, no call.',
   alternates: { canonical: '/aileen/' },
 }
 
-const STATUS_COPY: Record<string, { tone: 'ok' | 'error'; message: string }> = {
-  sent: {
-    tone: 'ok',
-    message: 'Check your inbox for a confirmation link. Nothing is sent until you click it.',
-  },
-  invalid: { tone: 'error', message: 'Enter a valid email address and try again.' },
-  limited: { tone: 'error', message: 'Too many attempts from this connection. Try again shortly.' },
-  error: { tone: 'error', message: 'Something went wrong. Try again in a moment.' },
-}
-
-export default async function AileenPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string }>
-}) {
-  const { status } = await searchParams
-  const result = status ? STATUS_COPY[status] : undefined
-
+export default function AileenPage() {
   return (
     <>
       <PageHeader
@@ -36,14 +18,15 @@ export default async function AileenPage({
       />
 
       {/*
-       * Deliberately unconditional: this page never reads the voice-enabled
-       * feature flag or its environment variable, and never renders a
-       * click-to-call phone link. Phase 5 must never expose a live call path
-       * from this page regardless of env state (INTPREV-04 / INTPREV-12) —
-       * even if the flag this repo's voice adapter checks elsewhere is ever
-       * mis-set on this deployment, there is no branch here for it to flip.
-       * The only way this page ever shows a live-call state is a future,
-       * separately-planned change to this file itself.
+       * Deliberately unconditional and deliberately non-submitting: this page
+       * never reads the voice-enabled feature flag or its environment
+       * variable, never renders a click-to-call phone link, and contains no
+       * form, server action, or email capture of any kind. Phase 5 must
+       * never expose a live call path or a launch-list signup from this page
+       * regardless of env state (INTPREV-04 / INTPREV-12, corrected
+       * 2026-08-06 — a separate Aileen launch-list workflow was never
+       * authorized). The only way this page ever changes is a future,
+       * separately-authorized change to this file itself.
        */}
       <div className="mx-auto max-w-6xl px-5 py-20 lg:py-24">
         <div className="grid gap-12 lg:grid-cols-12">
@@ -53,62 +36,10 @@ export default async function AileenPage({
                 Where this stands
               </h2>
               <p className="mt-4 text-space-700">
-                Aileen isn&apos;t live yet. Join the launch list and we&apos;ll
-                let you know the moment the voice guide is ready to call.
+                Aileen isn&apos;t live yet. There&apos;s no sign-up and no call
+                to make here today — check back on this page for updates.
               </p>
             </div>
-
-            <form
-              action={joinAileenLaunchListAction}
-              className="mt-8 flex max-w-md flex-col gap-3 sm:flex-row"
-            >
-              <label htmlFor="aileen-email" className="sr-only">
-                Email address
-              </label>
-              <input
-                id="aileen-email"
-                name="email"
-                type="email"
-                required
-                maxLength={320}
-                placeholder="you@example.com"
-                className="flex-1 rounded-full border border-space-300 bg-white px-5 py-3 text-space-950 placeholder:text-space-400 focus:border-space-950 focus:outline-none"
-              />
-
-              {/* Honeypot: hidden from real visitors, never filled by one. */}
-              <label
-                htmlFor="aileen-company-website"
-                className="sr-only"
-                aria-hidden="true"
-              >
-                Leave this field blank
-              </label>
-              <input
-                id="aileen-company-website"
-                name="company_website"
-                type="text"
-                tabIndex={-1}
-                autoComplete="off"
-                aria-hidden="true"
-                className="hidden"
-              />
-
-              <button
-                type="submit"
-                className="rounded-full bg-space-950 px-6 py-3 font-medium text-white transition-colors hover:bg-space-800"
-              >
-                Tell me when she&apos;s ready
-              </button>
-            </form>
-
-            {result ? (
-              <p
-                role="status"
-                className={`mt-4 text-sm ${result.tone === 'ok' ? 'text-kinetic-700' : 'text-red-700'}`}
-              >
-                {result.message}
-              </p>
-            ) : null}
           </div>
 
           <div className="lg:col-span-5">

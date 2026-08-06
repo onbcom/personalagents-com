@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+---
+
+<BaseLayout title="Aileen launch list | PersonalAgents.com" description="You joined the Aileen AI voice guide launch list." theme="light">
+  <Header variant="light" />
+  <main class="pa-tool-main" id="main-content">
+    <section class="pa-thanks-page">
+      <div class="pa-container"><div class="pa-thanks-card">
+        <span><iconify-icon icon="solar:check-circle-linear"></iconify-icon></span>
+        <p class="pa-kicker">You’re on the list</p>
+        <h1>We’ll tell you when Aileen is ready.</h1>
+        <p>You’ll receive an email when the PersonalAgents.com AI voice guide is available to call.</p>
+        <a class="pa-button pa-button-primary" href="/">Back to PersonalAgents.com <span>→</span></a>
+      </div></div>
+    </section>
+  </main>
+  <Footer variant="light" />
+</BaseLayout>

@@ -1,0 +1,71 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+---
+
+<BaseLayout
+  title="Personal agent setup help | PersonalAgents.com"
+  description="Get one useful recurring task working with clear permissions, approval rules, and a setup you understand."
+  theme="light"
+>
+  <Header variant="light" />
+
+  <main class="pa-tool-main" id="main-content">
+    <section class="pa-service-hero">
+      <div class="pa-container pa-service-grid">
+        <div class="pa-service-copy">
+          <p class="pa-kicker">Done-for-you setup</p>
+          <h1>Get one useful task working—not another AI project.</h1>
+          <p>We’ll help you choose a recurring task, connect the right tools, set clear approval rules, and test the workflow with you.</p>
+          <div class="pa-service-audience">For entrepreneurs, professionals, and small teams.</div>
+          <p class="pa-paid-note"><strong>Paid service:</strong> We’ll explain the proposed scope and price before you commit to anything.</p>
+        </div>
+
+        <div class="pa-intake-card">
+          <div class="pa-intake-heading">
+            <span><iconify-icon icon="solar:clipboard-check-linear"></iconify-icon></span>
+            <div><h2>Request setup help</h2><p>Tell us what you want handled. No technical explanation needed.</p></div>
+          </div>
+
+          <form name="setup-help" method="POST" action="/thanks/setup" data-netlify="true" netlify-honeypot="company-website">
+            <input type="hidden" name="form-name" value="setup-help" />
+            <p class="pa-honeypot"><label>Leave this field empty <input type="text" name="company-website" tabindex="-1" autocomplete="off" aria-hidden="true" hidden /></label></p>
+            <div class="pa-field-row">
+              <label><span>Name</span><input type="text" name="name" autocomplete="name" required /></label>
+              <label><span>Email</span><input type="email" name="email" autocomplete="email" required /></label>
+            </div>
+            <label><span>What do you want off your plate?</span><textarea name="task" rows="4" placeholder="Describe the recurring task in plain English" required></textarea></label>
+            <label><span>Which apps are involved? <small>Optional</small></span><input type="text" name="apps" placeholder="e.g. Gmail, HubSpot, Google Calendar" /></label>
+            <label><span>How would you like it to work?</span>
+              <select name="control">
+                <option>Prepare the work and wait for my approval</option>
+                <option>Advise me; I’ll take every action</option>
+                <option>Handle routine actions within limits</option>
+                <option>I’m not sure—guide me</option>
+              </select>
+            </label>
+            <button class="pa-button pa-button-primary" type="submit">Send my request <span>→</span></button>
+            <p class="pa-form-privacy">We’ll use your details only to respond about this request.</p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="pa-included" id="included">
+      <div class="pa-container">
+        <div class="pa-section-heading">
+          <p class="pa-kicker">What’s included</p>
+          <h2>One task. Clear boundaries. A working first version.</h2>
+        </div>
+        <div class="pa-included-grid">
+          <article><b>01</b><h3>Task and tool selection</h3><p>We narrow the goal and choose the simplest option capable of doing it reliably.</p></article>
+          <article><b>02</b><h3>Connections and guardrails</h3><p>We connect only the necessary apps and define what requires your approval.</p></article>
+          <article><b>03</b><h3>Testing and handoff</h3><p>We run a real test with you and show you exactly how to supervise the workflow.</p></article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <Footer variant="light" />
+</BaseLayout>

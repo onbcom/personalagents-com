@@ -5,7 +5,8 @@
     "**/*"
   ],
   "exclude": [
-    "dist"
+    "dist",
+    "keystatic.config.ts"
   ],
   "compilerOptions": {
     "jsx": "react-jsx",

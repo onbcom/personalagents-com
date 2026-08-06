@@ -1,0 +1,284 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+
+const aileenPhone = import.meta.env.PUBLIC_AILEEN_PHONE ?? '';
+const aileenEnabled = import.meta.env.PUBLIC_AILEEN_ENABLED === 'true' && Boolean(aileenPhone);
+const aileenHref = aileenEnabled ? `tel:${aileenPhone}` : '/aileen';
+---
+
+<BaseLayout
+  title="Find the right AI help | PersonalAgents.com"
+  description="Describe one task, choose how much control you want to keep, and get a simple starting plan for the right AI tool or personal agent."
+  theme="light"
+>
+  <Header variant="light" />
+
+  <main class="pa-tool-main" id="main-content">
+    <section class="pa-tool-shell">
+      <div class="pa-container pa-tool-grid">
+        <aside class="pa-tool-intro">
+          <p class="pa-kicker">Your task, simplified</p>
+          <h1>Let’s find the simplest way to handle this.</h1>
+          <p>Four short questions. No technical language, no email gate, and no pressure to choose an agent when a simpler tool will do.</p>
+
+          <div class="pa-tool-promise">
+            <span><iconify-icon icon="solar:clock-circle-linear"></iconify-icon></span>
+            <div><strong>About 2 minutes</strong><small>You can change any answer.</small></div>
+          </div>
+          <div class="pa-tool-promise">
+            <span><iconify-icon icon="solar:shield-check-linear"></iconify-icon></span>
+            <div><strong>You set the boundaries</strong><small>Important actions stay under your control.</small></div>
+          </div>
+        </aside>
+
+        <div class="pa-wizard" data-finder-wizard>
+          <div class="pa-wizard-topline">
+            <button type="button" class="pa-wizard-back" data-back aria-label="Go to the previous question" hidden>← Back</button>
+            <p><span data-step-number>1</span> of 4</p>
+          </div>
+          <div class="pa-wizard-progress" aria-hidden="true"><span data-progress></span></div>
+
+          <form data-wizard-form>
+            <fieldset class="pa-wizard-step is-active" data-step="1">
+              <legend>What do you want off your plate?</legend>
+              <p>Describe one task in the same words you’d use with a person.</p>
+              <label class="pa-field-label" for="finder-task">The task</label>
+              <textarea id="finder-task" name="task" rows="4" placeholder="e.g. Follow up with new leads every weekday" required></textarea>
+              <div class="pa-finder-examples">
+                <button type="button" data-fill-task="Follow up with new leads every weekday">Lead follow-up</button>
+                <button type="button" data-fill-task="Sort my inbox and prepare replies">Inbox help</button>
+                <button type="button" data-fill-task="Research a topic and summarize what changed">Recurring research</button>
+              </div>
+            </fieldset>
+
+            <fieldset class="pa-wizard-step" data-step="2" hidden>
+              <legend>Is this mainly for you or your business?</legend>
+              <p>This helps us tailor the examples and setup guidance.</p>
+              <div class="pa-choice-grid pa-choice-grid-two">
+                <label class="pa-choice-card">
+                  <input type="radio" name="context" value="Personal" required />
+                  <span><iconify-icon icon="solar:user-linear"></iconify-icon></span>
+                  <strong>For me</strong>
+                  <small>Personal planning, appointments, research, or everyday admin.</small>
+                </label>
+                <label class="pa-choice-card">
+                  <input type="radio" name="context" value="Business" required />
+                  <span><iconify-icon icon="solar:case-round-linear"></iconify-icon></span>
+                  <strong>For my business</strong>
+                  <small>Leads, customers, operations, content, or team coordination.</small>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="pa-wizard-step" data-step="3" hidden>
+              <legend>How involved do you want to stay?</legend>
+              <p>A cautious starting point is completely fine. You can expand access later.</p>
+              <div class="pa-choice-list">
+                <label class="pa-choice-row">
+                  <input type="radio" name="control" value="Advise me" required />
+                  <b>1</b><span><strong>Advise me</strong><small>Give me recommendations; I do the work.</small></span>
+                </label>
+                <label class="pa-choice-row">
+                  <input type="radio" name="control" value="Prepare it for me" required />
+                  <b>2</b><span><strong>Prepare it for me</strong><small>Draft or organize the work; I finish it.</small></span>
+                </label>
+                <label class="pa-choice-row is-suggested">
+                  <input type="radio" name="control" value="Act after I approve" required />
+                  <b>3</b><span><strong>Act after I approve</strong><small>Prepare the action and wait for my okay.</small></span><em>A good start</em>
+                </label>
+                <label class="pa-choice-row">
+                  <input type="radio" name="control" value="Handle routine actions within limits" required />
+                  <b>4</b><span><strong>Handle routine actions within limits</strong><small>Act automatically only inside rules I set.</small></span>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="pa-wizard-step" data-step="4" hidden>
+              <legend>What does it need to work with?</legend>
+              <p>Choose anything relevant. “Not sure” is a perfectly useful answer.</p>
+              <div class="pa-app-grid">
+                <label><input type="checkbox" name="apps" value="Email" /><span><iconify-icon icon="solar:letter-linear"></iconify-icon>Email</span></label>
+                <label><input type="checkbox" name="apps" value="Calendar" /><span><iconify-icon icon="solar:calendar-linear"></iconify-icon>Calendar</span></label>
+                <label><input type="checkbox" name="apps" value="CRM" /><span><iconify-icon icon="solar:users-group-rounded-linear"></iconify-icon>CRM</span></label>
+                <label><input type="checkbox" name="apps" value="Documents" /><span><iconify-icon icon="solar:document-text-linear"></iconify-icon>Documents</span></label>
+                <label><input type="checkbox" name="apps" value="Browser" /><span><iconify-icon icon="solar:global-linear"></iconify-icon>Websites</span></label>
+                <label><input type="checkbox" name="apps" value="Not sure" /><span><iconify-icon icon="solar:question-circle-linear"></iconify-icon>Not sure</span></label>
+              </div>
+
+              <label class="pa-field-label" for="setup-choice">How do you want to get started?</label>
+              <select id="setup-choice" name="setup">
+                <option value="Show me how to do it myself">Show me how to do it myself</option>
+                <option value="I want setup help">I want setup help</option>
+                <option value="I am not sure yet">I’m not sure yet</option>
+              </select>
+            </fieldset>
+
+            <div class="pa-wizard-actions">
+              <button class="pa-button pa-button-primary" type="button" data-next>Continue <span>→</span></button>
+              <button class="pa-button pa-button-primary" type="submit" data-finish hidden>Build my starting plan <span>→</span></button>
+              <p data-step-error role="alert" hidden>Please answer this question to continue.</p>
+            </div>
+          </form>
+
+          <section class="pa-finder-result" data-finder-result hidden aria-live="polite">
+            <p class="pa-kicker">Your starting plan</p>
+            <h2 data-result-title tabindex="-1">Your task starting plan</h2>
+            <p data-result-intro></p>
+
+            <div class="pa-result-grid">
+              <article><span><iconify-icon icon="solar:magic-stick-3-linear"></iconify-icon></span><small>Start with</small><strong data-result-control></strong></article>
+              <article><span><iconify-icon icon="solar:widget-linear"></iconify-icon></span><small>Connect to</small><strong data-result-apps></strong></article>
+              <article><span><iconify-icon icon="solar:settings-minimalistic-linear"></iconify-icon></span><small>Setup preference</small><strong data-result-setup></strong></article>
+            </div>
+
+            <div class="pa-result-boundary">
+              <span><iconify-icon icon="solar:shield-check-linear"></iconify-icon></span>
+              <div><strong>Suggested starting boundary</strong><p data-result-boundary></p></div>
+            </div>
+
+            <p class="pa-result-note">This is a practical starting brief—not a platform endorsement. A full recommendation should also compare current capabilities, price, setup effort, and limitations.</p>
+            <div class="pa-result-actions">
+              <a class="pa-button pa-button-primary" href="/setup">Request setup help <span>→</span></a>
+              <a href={aileenHref}>{aileenEnabled ? 'Talk it through with Aileen' : 'Join Aileen’s launch list'}</a>
+            </div>
+            <button class="pa-restart-button" type="button" data-restart>Start over</button>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <Footer variant="light" />
+
+  <script is:inline>
+    const wizard = document.querySelector('[data-finder-wizard]');
+    const form = wizard?.querySelector('[data-wizard-form]');
+    const steps = Array.from(wizard?.querySelectorAll('[data-step]') || []);
+    const nextButton = wizard?.querySelector('[data-next]');
+    const finishButton = wizard?.querySelector('[data-finish]');
+    const backButton = wizard?.querySelector('[data-back]');
+    const errorMessage = wizard?.querySelector('[data-step-error]');
+    const result = wizard?.querySelector('[data-finder-result]');
+    const taskField = wizard?.querySelector('#finder-task');
+    let currentStep = 1;
+
+    const queryTask = new URLSearchParams(window.location.search).get('task');
+    if (taskField instanceof HTMLTextAreaElement && queryTask) taskField.value = queryTask;
+
+    wizard?.querySelectorAll('[data-fill-task]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (!(taskField instanceof HTMLTextAreaElement)) return;
+        taskField.value = button.getAttribute('data-fill-task') || '';
+        taskField.focus();
+      });
+    });
+
+    const appInputs = Array.from(wizard?.querySelectorAll('input[name="apps"]') || []);
+    appInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        if (!(input instanceof HTMLInputElement) || !input.checked) return;
+        if (input.value === 'Not sure') {
+          appInputs.forEach((candidate) => {
+            if (candidate instanceof HTMLInputElement && candidate !== input) candidate.checked = false;
+          });
+        } else {
+          const unsure = appInputs.find((candidate) => candidate instanceof HTMLInputElement && candidate.value === 'Not sure');
+          if (unsure instanceof HTMLInputElement) unsure.checked = false;
+        }
+      });
+    });
+
+    const showStep = (step) => {
+      currentStep = step;
+      steps.forEach((panel) => {
+        const active = Number(panel.getAttribute('data-step')) === step;
+        panel.toggleAttribute('hidden', !active);
+        panel.classList.toggle('is-active', active);
+      });
+      const stepNumber = wizard?.querySelector('[data-step-number]');
+      const progress = wizard?.querySelector('[data-progress]');
+      if (stepNumber) stepNumber.textContent = String(step);
+      if (progress instanceof HTMLElement) progress.style.width = `${step * 25}%`;
+      backButton?.toggleAttribute('hidden', step === 1);
+      nextButton?.toggleAttribute('hidden', step === 4);
+      finishButton?.toggleAttribute('hidden', step !== 4);
+      errorMessage?.setAttribute('hidden', '');
+      steps[step - 1]?.querySelector('textarea, input, select')?.focus({ preventScroll: true });
+    };
+
+    const currentPanelIsValid = () => {
+      const panel = steps[currentStep - 1];
+      if (!panel) return false;
+      const required = Array.from(panel.querySelectorAll('[required]'));
+      if (!required.length) return true;
+      const radioNames = [...new Set(required.filter((field) => field.type === 'radio').map((field) => field.name))];
+      const radiosValid = radioNames.every((name) => panel.querySelector(`input[name="${name}"]:checked`));
+      const fieldsValid = required.filter((field) => field.type !== 'radio').every((field) => field.checkValidity());
+      return radiosValid && fieldsValid;
+    };
+
+    nextButton?.addEventListener('click', () => {
+      if (!currentPanelIsValid()) {
+        errorMessage?.removeAttribute('hidden');
+        steps[currentStep - 1]?.querySelector('[required]')?.focus();
+        return;
+      }
+      showStep(Math.min(4, currentStep + 1));
+    });
+
+    backButton?.addEventListener('click', () => showStep(Math.max(1, currentStep - 1)));
+
+    form?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!currentPanelIsValid()) {
+        errorMessage?.removeAttribute('hidden');
+        return;
+      }
+
+      const data = new FormData(form);
+      const task = String(data.get('task') || 'your task');
+      const context = String(data.get('context') || 'Personal');
+      const control = String(data.get('control') || 'Act after I approve');
+      const setup = String(data.get('setup') || 'I am not sure yet');
+      const apps = data.getAll('apps').map(String).filter((app) => app !== 'Not sure');
+      const appSummary = apps.length ? apps.join(', ') : 'Only the apps the task truly needs';
+
+      const title = wizard?.querySelector('[data-result-title]');
+      const intro = wizard?.querySelector('[data-result-intro]');
+      const controlOut = wizard?.querySelector('[data-result-control]');
+      const appsOut = wizard?.querySelector('[data-result-apps]');
+      const setupOut = wizard?.querySelector('[data-result-setup]');
+      const boundaryOut = wizard?.querySelector('[data-result-boundary]');
+
+      if (title) title.textContent = `Start small with: ${task}`;
+      if (intro) intro.textContent = `For this ${context.toLowerCase()} task, begin with the least complicated option that can produce a useful result while respecting the control level you chose.`;
+      if (controlOut) controlOut.textContent = control;
+      if (appsOut) appsOut.textContent = appSummary;
+      if (setupOut) setupOut.textContent = setup;
+      if (boundaryOut) boundaryOut.textContent = control.includes('limits')
+        ? 'Define the exact actions, accounts, and limits first. Keep sending, spending, and irreversible changes behind approval until the workflow earns trust.'
+        : control.includes('approve')
+          ? 'Let the tool prepare the work, then require your approval before anything is sent, spent, booked, or changed.'
+          : 'Keep the tool in a recommendation or preparation role. You remain responsible for every external action.';
+
+      form.setAttribute('hidden', '');
+      wizard?.querySelector('.pa-wizard-topline')?.setAttribute('hidden', '');
+      wizard?.querySelector('.pa-wizard-progress')?.setAttribute('hidden', '');
+      result?.removeAttribute('hidden');
+      if (title instanceof HTMLElement) title.focus({ preventScroll: true });
+      result?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    });
+
+    wizard?.querySelector('[data-restart]')?.addEventListener('click', () => {
+      result?.setAttribute('hidden', '');
+      form?.removeAttribute('hidden');
+      wizard?.querySelector('.pa-wizard-topline')?.removeAttribute('hidden');
+      wizard?.querySelector('.pa-wizard-progress')?.removeAttribute('hidden');
+      showStep(1);
+    });
+
+    showStep(1);
+  </script>
+</BaseLayout>

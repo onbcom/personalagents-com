@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+---
+
+<BaseLayout title="Setup request received | PersonalAgents.com" description="Your PersonalAgents.com setup request has been received." theme="light">
+  <Header variant="light" />
+  <main class="pa-tool-main" id="main-content">
+    <section class="pa-thanks-page">
+      <div class="pa-container"><div class="pa-thanks-card">
+        <span><iconify-icon icon="solar:check-circle-linear"></iconify-icon></span>
+        <p class="pa-kicker">Request received</p>
+        <h1>We’ll review the task you want handled.</h1>
+        <p>We’ll follow up by email to clarify the workflow and, if it looks like a fit, explain the proposed scope and price before you commit.</p>
+        <a class="pa-button pa-button-primary" href="/">Back to PersonalAgents.com <span>→</span></a>
+      </div></div>
+    </section>
+  </main>
+  <Footer variant="light" />
+</BaseLayout>

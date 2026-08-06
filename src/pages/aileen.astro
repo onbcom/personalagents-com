@@ -1,0 +1,53 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+
+const aileenPhone = import.meta.env.PUBLIC_AILEEN_PHONE ?? '';
+const aileenEnabled = import.meta.env.PUBLIC_AILEEN_ENABLED === 'true' && Boolean(aileenPhone);
+---
+
+<BaseLayout
+  title="Meet Aileen, our AI voice guide | PersonalAgents.com"
+  description="Aileen is the PersonalAgents.com AI voice guide, built to help you explain what you want handled and understand your practical options."
+  theme="light"
+>
+  <Header variant="light" />
+
+  <main class="pa-tool-main" id="main-content">
+    <section class="pa-aileen-page">
+      <div class="pa-container pa-aileen-page-grid">
+        <div class="pa-aileen-page-copy">
+          <p class="pa-kicker">A simpler way to start</p>
+          <h1>Meet Aileen, your AI voice guide.</h1>
+          <p>Tell Aileen what you want off your plate. She’ll ask a few simple questions, explain your options in plain English, and help you choose a practical next step.</p>
+          {aileenEnabled ? (
+            <>
+              <div class="pa-coming-note is-live"><span></span><div><strong>Aileen is available now.</strong><p>Call when you’re ready to talk through what you want handled.</p></div></div>
+              <a class="pa-button pa-button-primary" href={`tel:${aileenPhone}`}>Call Aileen <span>→</span></a>
+            </>
+          ) : (
+            <>
+              <div class="pa-coming-note"><span></span><div><strong>Aileen isn’t live yet.</strong><p>Join the launch list and we’ll tell you when the phone guide is ready.</p></div></div>
+
+              <form class="pa-aileen-form" name="aileen-launch" method="POST" action="/thanks/aileen" data-netlify="true" netlify-honeypot="company-website">
+                <input type="hidden" name="form-name" value="aileen-launch" />
+                <p class="pa-honeypot"><label>Leave this field empty <input type="text" name="company-website" tabindex="-1" autocomplete="off" aria-hidden="true" hidden /></label></p>
+                <label for="aileen-email">Email address</label>
+                <div><input id="aileen-email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required /><button class="pa-button pa-button-primary" type="submit">Tell me when she’s ready <span>→</span></button></div>
+                <label for="aileen-task">What would you ask Aileen for help with? <small>Optional</small></label>
+                <input id="aileen-task" type="text" name="task" placeholder="e.g. Help me stay on top of new leads" />
+                <p class="pa-form-privacy">We’ll use your email only for Aileen launch updates.</p>
+              </form>
+            </>
+          )}
+        </div>
+        <div class="pa-aileen-page-art">
+          <img src="/images/aileen-portrait.webp" alt="Illustration of Aileen, the PersonalAgents.com AI voice guide" width="790" height="1024" />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <Footer variant="light" />
+</BaseLayout>
